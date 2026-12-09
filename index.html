@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huizenjacht Amsterdam</title>
+<script src="config.js"></script>
+<script src="https://cdn.apple-cloudkit.com/ck/2/cloudkit.js" async></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, warm, a shared tool for four housemates
+   IDEA: the city map from the wall of a makelaar's window, with pinned cards
+   PICTURE: the wijken of Amsterdam drawn as a map, priority wijken coloured, pins per house
+   COLOUR and TYPE: Amsterdam red, ink black, canal-grey water ground; Inter Tight + Inter
+   LAYOUT: laptop = one screen, map left and its own scrolling list right; phone = map on top, list below */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181b,#eceef0);--mute:light-dark(#5d646c,#9aa2ab);
+ --line:light-dark(#e3e6ea,#2a2e33);--card:light-dark(#ffffff,#1a1d21);--water:light-dark(#dfe7ee,#1b232b);
+ --soft:light-dark(#f4f5f7,#181b1f);
+ --land:light-dark(#f6f4f0,#23272c);--red:#c8102e;--red2:light-dark(#f7d5da,#4a1620);--p2:light-dark(#f2b8a0,#6b3a2a);
+ --green:light-dark(#0f7a4f,#4cc38a);--orange:light-dark(#b85c00,#f0a050);--blue:light-dark(#1b55c9,#7aa5ff);
+ --orange2:light-dark(#fde8d2,#3d2a14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(24px,2.6vw,32px)}
+header{background:var(--red);color:#fff;padding:14px max(2vw,16px) 12px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+header p{margin:4px 0 0;opacity:.92;font-size:14px}
+.who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+.who input{font:inherit;font-size:14px;border:0;border-radius:999px;padding:7px 13px;min-height:36px;width:150px;color:#16181b}
+.who .ckbtn{min-height:36px;display:flex;align-items:center}
+.who .ckbtn:empty{display:none}
+.notice.err{border-color:var(--orange)}
+.stats{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
+.stats b{display:block;font:700 26px/1 "Inter Tight",sans-serif}
+button,select{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;min-height:38px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mute)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* ---------- filter bar ---------- */
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:10px max(2vw,16px);border-bottom:1px solid var(--line);background:var(--soft)}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs button{border:0;background:transparent;min-height:34px;padding:5px 12px;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tabs .n{font-variant-numeric:tabular-nums;opacity:.7;margin-left:5px;font-size:13px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* ---------- layout ---------- */
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+.mapwrap{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 10px;border-bottom:1px solid var(--line)}
+.fig{position:relative;height:38vh;min-height:220px;background:var(--water);border-radius:10px;overflow:hidden}
+.listwrap{position:relative;padding:14px max(3vw,14px) 40px}
+.mapwrap .legend,.mapwrap .hint,.mapwrap .wlist{display:none}
+.mapwrap.open .legend{display:flex}.mapwrap.open .wlist,.mapwrap.open .hint{display:block}
+.mapwrap.open{position:relative}
+.keys{display:none}
+@media(max-width:999px){
+ .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+ .bar>*{flex:none}.ctl{flex-wrap:nowrap}
+}
+@media(min-width:1000px){
+ body{display:grid;grid-template-rows:auto auto minmax(0,1fr);overflow:hidden}
+ main{grid-template-columns:minmax(0,46fr) minmax(0,54fr);min-height:0}
+ .mapwrap{position:relative;display:flex;flex-direction:column;gap:8px;padding:14px;border-bottom:0;border-right:1px solid var(--line);overflow-y:auto;min-height:0}
+ .mapwrap.open{position:relative}
+ .fig{flex:1 1 auto;height:auto;min-height:340px}
+ .mapwrap.open .fig{flex:none;height:46vh}
+ .mapwrap .legend{display:flex}.mapwrap .hint{display:none}
+ .listwrap{overflow-y:auto;min-height:0;padding:14px 22px 40px;scroll-behavior:smooth}
+ .keys{display:block}
+}
+
+/* ---------- map ---------- */
+.fig svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.wk{fill:var(--land);stroke:light-dark(#c9ccd1,#3a3f45);stroke-width:.6;vector-effect:non-scaling-stroke;cursor:pointer}
+.wk.p1{fill:var(--red2);stroke:var(--red)}.wk.p2{fill:light-dark(#fbe9e1,#3a2a24)}
+.wk{cursor:default}.mapwrap.open .wk{cursor:pointer}.mapwrap.open .wk:hover{stroke:var(--ink);stroke-width:1.4}
+.pin{cursor:pointer;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.pin.optie{fill-opacity:.45;stroke:var(--orange)}
+.pin.sel,.pin.hl{stroke:var(--ink);stroke-width:3}
+.halo{fill:none;stroke:var(--red);stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:none}
+.lbl{font:600 11px Inter,sans-serif;fill:var(--mute);pointer-events:none;paint-order:stroke;stroke:var(--land);stroke-width:3}
+.legend{flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+.dot.ring{background:transparent;border:2.5px solid var(--red)}
+.sw{display:inline-block;width:14px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:5px;border:1px solid var(--line)}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:40px;height:40px;font-size:20px;padding:0;border-radius:10px}
+.maprow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+@media(min-width:1000px){.maprow{margin-top:0}}
+.wtoggle.on{background:var(--red);color:#fff;border-color:var(--red)}
+.wlist h2{font-size:15px;margin:12px 0 8px}
+.wchips{display:flex;flex-wrap:wrap;gap:6px}
+.wchips button{font-size:13px;padding:5px 11px;min-height:34px}
+.wchips button.p1{background:var(--red);color:#fff;border-color:var(--red)}
+.wchips button.p2{background:var(--red2);color:var(--ink);border-color:var(--red)}
+
+/* ---------- list ---------- */
+.notice{border:1px solid var(--orange);background:var(--orange2);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.grp{display:flex;align-items:baseline;gap:10px;margin:18px 0 10px;font:700 17px/1.2 "Inter Tight",sans-serif}
+.grp:first-child{margin-top:0}
+.grp span{font:500 13px Inter,sans-serif;color:var(--mute)}
+.grp.new{color:var(--red)}
+.cards{display:grid;gap:12px}
+.card{display:grid;grid-template-columns:230px minmax(0,1fr);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card);cursor:default}
+.card.s-nieuw{border-left-color:var(--red)}.card.s-interessant{border-left-color:var(--green)}
+.card.s-gereageerd{border-left-color:var(--blue)}.card.s-afgevallen{border-left-color:var(--line)}
+.card.s-afgevallen .ph,.card.s-afgevallen .top,.card.s-afgevallen .meta,.card.s-afgevallen .tags{opacity:.55}
+.card.sel{outline:3px solid var(--red);outline-offset:-1px}
+.card.gone .ph img{filter:grayscale(1);opacity:.6}
+@media(max-width:560px){.card{grid-template-columns:minmax(0,1fr)}}
+.ph{background:var(--water);min-height:158px;position:relative}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph .nofoto{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:13px}
+.badge{position:absolute;left:0;top:12px;padding:4px 12px 4px 10px;border-radius:0 6px 6px 0;font:700 13px/1.3 "Inter Tight",sans-serif;letter-spacing:.02em;color:#fff;background:#16181b}
+.badge.optie{background:#b85c00}.badge.new{background:var(--red)}
+.badge+.badge{top:42px}
+.body{padding:11px 14px 12px;display:flex;flex-direction:column;gap:5px}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.addr{font:700 18px/1.2 "Inter Tight",sans-serif}
+.price{font:700 18px/1.2 "Inter Tight",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.price s{font:500 13px Inter,sans-serif;color:var(--mute);margin-right:6px}
+.meta{color:var(--mute);font-size:14px}
+.meta b{color:var(--ink);font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.t4p{background:light-dark(#d9f2e6,#163a2a);color:var(--green)}
+.tmax2{background:light-dark(#dfe8fb,#18264a);color:var(--blue)}.tklein,.tgrey{background:var(--line);color:var(--mute)}
+.tnew{background:var(--red);color:#fff}.tprio{background:var(--red2);color:light-dark(#8f0b20,#ff9aa9)}
+.toptie{background:var(--orange2);color:var(--orange)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
+.acts button{font-size:13px;padding:5px 11px;min-height:34px}
+.acts button[data-st=interessant][aria-pressed=true]{background:var(--green);border-color:var(--green);color:light-dark(#fff,#0c1a13)}
+.acts button[data-st=gereageerd][aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0b1226)}
+.why{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.why button{font-size:13px;padding:5px 11px;min-height:34px}
+.why button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acts a{margin-left:auto;font-weight:600;color:var(--red);white-space:nowrap;font-size:14px}
+:root[data-theme=dark] .acts a{color:#ff8fa0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .acts a{color:#ff8fa0}}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);text-align:center}
+.foot{font-size:13px;color:var(--mute);margin-top:22px}
+.foot table{border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}.foot td,.foot th{padding:2px 14px 2px 0;text-align:right;font-weight:500}
+.foot td:first-child,.foot th:first-child{text-align:left}
+.foot .warn{color:var(--orange)}
+.keys{font-size:12.5px;color:var(--mute);margin:14px 0 0}
+kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--card);color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.listwrap{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <h1>Huizenjacht Amsterdam</h1>
+  <p id="sub">Huurhuizen met 3+ slaapkamers, max € 5.000, vanaf 100 m². Laden…</p>
+ </div>
+ <div class="stats" id="stats"></div>
+ <div class="who" id="who"><span id="whoTxt">Verbinden met iCloud…</span><label id="naamWrap" hidden>Je naam <input id="naam" maxlength="30" placeholder="bijv. Max" autocomplete="given-name"></label><div class="ckbtn" id="apple-sign-in-button"></div><div class="ckbtn" id="apple-sign-out-button"></div></div>
+</header>
+<div class="bar" id="filters">
+ <div class="tabs" id="tabs" role="group" aria-label="Status"></div>
+ <div class="ctl">
+  <select id="fPrio" aria-label="Wijken"><option value="1">Alleen prioriteit 1</option><option value="2" selected>Prioriteit 1 en 2</option><option value="all">Heel Amsterdam</option></select>
+  <select id="fSort" aria-label="Sorteren"><option value="new">Nieuwste eerst</option><option value="price">Goedkoopste eerst</option><option value="m2">Grootste eerst</option></select>
+  <button data-t="max2" id="fMax2" aria-pressed="true">Ook "max 2 personen"</button>
+  <button id="fKlein" aria-pressed="false">Ook 90 tot 100 m²</button>
+  <button id="fOptie" aria-pressed="true">Ook onder optie</button>
+  <button id="fWeg" aria-pressed="false">Ook verhuurd en verdwenen</button>
+ </div>
+</div>
+<main>
+ <section class="mapwrap" aria-label="Kaart">
+  <div class="fig" id="fig"><svg id="map" role="img" aria-label="Kaart van Amsterdam met wijken en woningen"></svg>
+   <div class="zoom"><button id="zin" aria-label="Inzoomen">+</button><button id="zout" aria-label="Uitzoomen">−</button></div>
+  </div>
+  <div class="maprow">
+   <div class="legend">
+    <span><span class="sw" style="background:var(--red2);border-color:var(--red)"></span>Prioriteit 1</span>
+    <span><span class="sw" style="background:light-dark(#fbe9e1,#3a2a24)"></span>Prioriteit 2</span>
+    <span><span class="dot" style="background:var(--green)"></span>3+ slaapkamers</span>
+    <span><span class="dot" style="background:var(--blue)"></span>"max 2 personen"</span>
+    <span><span class="dot ring"></span>nieuw</span>
+    <span><span class="dot" style="background:var(--green);opacity:.45;outline:1.5px solid var(--orange)"></span>onder optie</span>
+   </div>
+   <button class="wtoggle" id="wtoggle" aria-expanded="false">Wijken kiezen</button>
+  </div>
+  <p class="hint" id="hint">Je bewerkt nu de wijken. Klik op een wijk (op de kaart of hieronder) om hem te wisselen tussen prioriteit 1, prioriteit 2 en uit.</p>
+  <div class="wlist" id="wlist"></div>
+ </section>
+ <section class="listwrap" id="list" aria-label="Woningen">
+  <div id="notice"></div>
+  <div id="cards"><div class="empty">Woningen laden…</div></div>
+  <p class="keys">Toetsen: <kbd>J</kbd> <kbd>K</kbd> volgende en vorige woning, <kbd>1</kbd> nog te bekijken, <kbd>2</kbd> interessant, <kbd>3</kbd> gereageerd, <kbd>4</kbd> afgevallen.</p>
+  <div class="foot" id="foot"></div>
+ </section>
+</main>
+<script>
+{
+const P1_DEFAULT=["Jordaan","Grachtengordel-West","Grachtengordel-Zuid"];
+const P2_DEFAULT=["Haarlemmerbuurt","Oude Pijp","Nieuwe Pijp","Zuid Pijp","Museumkwartier","Willemspark","Vondelparkbuurt","Stadionbuurt","Apollobuurt","Schinkelbuurt","Hoofddorppleinbuurt","De Weteringschans","Helmersbuurt","Weesperbuurt/Plantage","Burgwallen-Nieuwe Zijde","Burgwallen-Oude Zijde","Nieuwmarkt/Lastage","Da Costabuurt","Frederik Hendrikbuurt","Van Lennepbuurt"];
+const REDENEN=[["duur","Te duur"],["skeer","Te skeer"],["klein","< 4 man"],["nb","NB"]];
+const STATUSES=[["nieuw","Nog te bekijken"],["interessant","Interessant"],["gereageerd","Gereageerd"],["afgevallen","Afgevallen"]];
+const TABS=[["open","Te bekijken en interessant"],["nieuw","Nog te bekijken"],["interessant","Interessant"],["gereageerd","Gereageerd"],["afgevallen","Afgevallen"],["all","Alles"]];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const pressed=id=>$(id).getAttribute("aria-pressed")==="true";
+const desktop=()=>matchMedia("(min-width:1000px)").matches;
+let W=[],D={listings:[]},prio={},status={},sel=null,db=null,view=null,base=null,tab="open";
+function setPrioDefaults(){prio={};P1_DEFAULT.forEach(n=>prio[n]=1);P2_DEFAULT.forEach(n=>prio[n]=2)}
+setPrioDefaults();
+
+/* ---------- alleen voor deze browser: vorig bezoek en geopende links ---------- */
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let prevVisit=null;
+{const v=store.get("hj-visit")||{},now=Date.now();
+ if(!v.cur||now-v.cur>6*3600e3){store.set("hj-visit",{prev:v.cur||null,cur:now});prevVisit=v.cur||null}else prevVisit=v.prev||null}
+const opened=store.get("hj-opened")||{};
+
+/* ---------- map ---------- */
+const K=Math.cos(52.37*Math.PI/180);
+const px=([lon,lat])=>[lon*K*1000,-lat*1000];
+function computeBase(){
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+ for(const w of W){for(const poly of w.polys)for(const ring of poly)for(const p of ring){const [x,y]=px(p);
+  const c=Math.hypot(p[0]-4.8897,(p[1]-52.3640)/K*K*1.6);if(c>0.055)continue;
+  x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}}
+ base=[x0,y0,x1-x0,y1-y0];
+ let a=1e9,b=1e9,c=-1e9,d=-1e9;
+ for(const w of W){if(!prio[w.naam])continue;for(const poly of w.polys)for(const ring of poly)for(const p of ring){const [x,y]=px(p);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}}
+ view=a<1e9?[a-(c-a)*.08,b-(d-b)*.08,(c-a)*1.16,(d-b)*1.16]:base.slice();
+}
+function pathOf(w){return w.polys.map(poly=>poly.map(r=>"M"+r.map(p=>px(p).map(v=>v.toFixed(2)).join(",")).join("L")+"Z").join("")).join("")}
+function centroid(w){let sx=0,sy=0,n=0;for(const p of w.polys[0][0]){const q=px(p);sx+=q[0];sy+=q[1];n++}return[sx/n,sy/n]}
+function pinColor(l){const t=l.tags||[];return t.includes("max2")?"var(--blue)":t.includes("4p")?"var(--green)":"var(--mute)"}
+let wkCache="";
+function drawMap(){
+ const s=$("map");if(!W.length||!view||!s.clientWidth)return;
+ s.setAttribute("viewBox",view.join(" "));
+ const r=mscale();
+ const wk=W.map(w=>`<path class="wk ${prio[w.naam]===1?"p1":prio[w.naam]===2?"p2":""}" data-w="${esc(w.naam)}" d="${w._d||(w._d=pathOf(w))}"><title>${esc(w.naam)}${prio[w.naam]?" (prioriteit "+prio[w.naam]+")":""}</title></path>`).join("");
+ const lb=W.filter(w=>prio[w.naam]===1||(prio[w.naam]===2&&view[2]<base[2]*.3)).map(w=>{const[c0,c1]=w._c||(w._c=centroid(w));return`<text class="lbl" x="${c0}" y="${c1}" text-anchor="middle" style="font-size:${11*r}px;stroke-width:${3*r}px">${esc(w.naam)}</text>`}).join("");
+ const pins=visible().filter(l=>l.geo&&l.geo.lon).sort((a,b)=>(a.id===sel)-(b.id===sel)).map(l=>{const[x,y]=px([l.geo.lon,l.geo.lat]);const rr=(sel===l.id?9:6.5)*r;
+  return(fresh(l)&&stOf(l)==="nieuw"?`<circle class="halo" cx="${x}" cy="${y}" r="${rr+4*r}"/>`:"")+`<circle class="pin${sel===l.id?" sel":""}${isOptie(l)?" optie":""}" data-id="${esc(l.id)}" cx="${x}" cy="${y}" r="${rr}" fill="${gone(l)?"var(--mute)":pinColor(l)}"><title>${esc(l.adres)} · €${esc(l.prijs)}${avail(l)?" · "+esc(avail(l)):""}</title></circle>`}).join("");
+ s.innerHTML=wk+lb+pins;
+}
+function zoom(f,cx,cy){
+ if(cx==null){cx=view[0]+view[2]/2;cy=view[1]+view[3]/2}
+ const w=Math.min(base[2]*1.5,Math.max(base[2]/12,view[2]*f)),h=w*view[3]/view[2];
+ view=[cx-(cx-view[0])*w/view[2],cy-(cy-view[1])*h/view[3],w,h];drawMap();
+}
+$("zin").onclick=()=>zoom(.7);$("zout").onclick=()=>zoom(1/.7);
+function mscale(){const s=$("map");return Math.max(view[2]/(s.clientWidth||1),view[3]/(s.clientHeight||1))}
+function mpoint(e){const b=$("map").getBoundingClientRect(),k=mscale();return[view[0]+view[2]/2+(e.clientX-b.left-b.width/2)*k,view[1]+view[3]/2+(e.clientY-b.top-b.height/2)*k]}
+let drag=null,moved=false,zq=0,zp=null,zr=0;
+$("map").addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,v:view.slice()};moved=false});
+window.addEventListener("pointermove",e=>{if(!drag)return;const k=mscale(),dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){view=[drag.v[0]-dx*k,drag.v[1]-dy*k,view[2],view[3]];drawMap()}});
+window.addEventListener("pointerup",()=>{drag=null});
+$("map").addEventListener("wheel",e=>{e.preventDefault();
+ let d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);d=Math.max(-60,Math.min(60,d));
+ zq+=d*(e.ctrlKey?.01:.002);zp=mpoint(e);
+ if(!zr)zr=requestAnimationFrame(()=>{zr=0;const f=Math.exp(zq);zq=0;zoom(f,zp[0],zp[1])})},{passive:false});
+$("map").addEventListener("click",e=>{
+ if(moved)return;
+ const pin=e.target.closest(".pin");
+ if(pin){select(pin.dataset.id,true);return}
+ const wk=e.target.closest(".wk");
+ if(wk&&document.querySelector(".mapwrap").classList.contains("open"))cyclePrio(wk.dataset.w);
+});
+function cyclePrio(n){const cur=prio[n]||0;const nx=cur===1?2:cur===2?0:1;if(nx)prio[n]=nx;else delete prio[n];savePrio();render()}
+function drawWlist(){
+ const g=[[1,"Prioriteit 1"],[2,"Prioriteit 2"],[0,"Uit"]];
+ const names=W.map(w=>w.naam).sort((a,b)=>a.localeCompare(b,"nl"));
+ $("wlist").innerHTML=g.map(([k,t])=>{const ns=names.filter(n=>(prio[n]||0)===k);return ns.length?`<h2>${t} (${ns.length})</h2><div class="wchips">${ns.map(n=>`<button class="${k===1?"p1":k===2?"p2":""}" data-w="${esc(n)}">${esc(n)}</button>`).join("")}</div>`:""}).join("");
+}
+$("wlist").addEventListener("click",e=>{const b=e.target.closest("button[data-w]");if(b)cyclePrio(b.dataset.w)});
+$("wtoggle").onclick=()=>{const m=document.querySelector(".mapwrap");const o=m.classList.toggle("open");$("wtoggle").setAttribute("aria-expanded",o);$("wtoggle").textContent=o?"Klaar met wijken":"Wijken kiezen";$("wtoggle").classList.toggle("on",o);requestAnimationFrame(drawMap)};
+function panTo(l){
+ if(!l.geo||!l.geo.lon||!view)return;const[x,y]=px([l.geo.lon,l.geo.lat]);
+ const mx=view[2]*.08,my=view[3]*.08;
+ if(x<view[0]+mx||x>view[0]+view[2]-mx||y<view[1]+my||y>view[1]+view[3]-my){view=[x-view[2]/2,y-view[3]/2,view[2],view[3]]}
+}
+
+/* ---------- list ---------- */
+const wijkOf=l=>l.geo&&l.geo.wijk||"";
+const stOf=l=>(status[l.id]&&status[l.id].s)||"nieuw";
+const isOptie=l=>l.status==="onder_optie"||l.status==="verhuurd_ovb";
+const gone=l=>!!l.weg||l.status==="verhuurd";
+function avail(l){return l.status==="verhuurd"?"Verhuurd":l.weg?"Niet meer online":l.status==="verhuurd_ovb"?"Verhuurd onder voorbehoud":l.status==="onder_optie"?(l.status_tekst&&l.status_tekst.length<26?l.status_tekst:"Onder optie"):""}
+const day=s=>String(s||"").slice(0,10);
+function isToday(l){return D.last_run&&day(l.first_seen)===day(D.last_run)}
+function fresh(l){if(gone(l))return false;const t=Date.parse(l.first_seen);return isToday(l)||(prevVisit&&t>prevVisit)}
+function everything(){return D.listings.concat(D.niet_beschikbaar||[])}
+function passBase(l,withGone){
+ if(!withGone&&gone(l))return false;
+ if(isOptie(l)&&!pressed("fOptie"))return false;
+ const t=l.tags||[];
+ if(t.includes("klein")&&!pressed("fKlein"))return false;
+ const p=prio[wijkOf(l)]||0,fp=$("fPrio").value;
+ if(fp==="1"&&p!==1)return false;if(fp==="2"&&!p)return false;
+ if(!t.includes("4p"))return false;
+ if(t.includes("max2")&&!pressed("fMax2"))return false;
+ return true}
+const inTab=(st,t)=>t==="open"?(st==="nieuw"||st==="interessant"):t==="all"?true:st===t;
+function pool(){return everything().filter(l=>passBase(l,pressed("fWeg")))}
+const hold=new Set();
+function visible(){
+ const L=pool().filter(l=>hold.has(l.id)||inTab(stOf(l),tab));
+ const so=$("fSort").value,byNew=(a,b)=>String(b.first_seen).localeCompare(String(a.first_seen))||(prio[wijkOf(a)]||9)-(prio[wijkOf(b)]||9)||(a.prijs||9e9)-(b.prijs||9e9);
+ L.sort(so==="price"?(a,b)=>(a.prijs||9e9)-(b.prijs||9e9):so==="m2"?(a,b)=>(b.m2||0)-(a.m2||0):byNew);
+ if(so==="new")L.sort((a,b)=>gone(a)-gone(b)||fresh(b)-fresh(a));
+ return L;
+}
+const fotoOf=l=>[l.foto_bron,l.foto].find(u=>/^https:\/\//.test(u||""))||"";
+function fmtDate(s){const d=new Date(s);return isNaN(d)?"":d.toLocaleDateString("nl-NL",{day:"numeric",month:"short"})}
+const eur=n=>"€ "+Number(n).toLocaleString("nl-NL");
+const TAGTXT={"max2":"Max 2 personen","klein":"Onder 100 m²"};
+function cardHtml(l){
+ const t=l.tags||[],st=stOf(l),p=prio[wijkOf(l)],av=avail(l);
+ const feats=[l.m2?`<b>${esc(l.m2)} m²</b>`:"m² onbekend",l.slaapkamers!=null?`<b>${esc(l.slaapkamers)} slaapkamers</b>`:null,l.kamers!=null?esc(l.kamers)+" kamers":null,l.prijs&&l.m2?"€ "+Math.round(l.prijs/l.m2)+" per m²":null].filter(Boolean).join(" · ");
+ const url=/^https:\/\//.test(l.url)?l.url:"#";
+ const extra=[l.buitenruimte_m2?`Buiten ${esc(l.buitenruimte_m2)} m²`:null,l.energielabel?`Label ${esc(l.energielabel)}`:null].filter(Boolean);
+ const drop=l.prijs_oud&&l.prijs&&l.prijs_oud>l.prijs;
+ const rn=st==="afgevallen"&&REDENEN.find(r=>r[0]===status[l.id]?.reden);
+ const who=status[l.id]&&status[l.id].naam?" · "+esc(STATUSES.find(s=>s[0]===st)?.[1]||st)+(rn?" ("+esc(rn[1])+")":"")+" door "+esc(status[l.id].naam):"";
+ const also=(l.ook_bij||[]).filter(o=>/^https:\/\//.test(o.url)).map(o=>` · <a href="${esc(o.url)}" target="_blank" rel="noopener">ook bij ${esc(o.bron)}</a>`).join("");
+ return `<article class="card s-${esc(st)}${sel===l.id?" sel":""}${gone(l)?" gone":""}" id="c-${esc(l.id)}" data-id="${esc(l.id)}">
+ <div class="ph">${fotoOf(l)?`<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${esc(fotoOf(l))}">`:`<div class="nofoto">Geen foto</div>`}${fresh(l)?`<span class="badge new">${isToday(l)?"Nieuw vandaag":"Nieuw sinds vorig bezoek"}</span>`:""}${av?`<span class="badge${isOptie(l)&&!gone(l)?" optie":""}">${esc(av)}</span>`:""}</div>
+ <div class="body">
+  <div class="top"><div class="addr">${esc(l.adres||"Adres onbekend")}</div><div class="price">${drop?`<s>${eur(l.prijs_oud)}</s>`:""}${l.prijs?eur(l.prijs):"Prijs ?"}</div></div>
+  <div class="meta">${esc(wijkOf(l)||"Wijk onbekend")} · ${feats}</div>
+  <div class="tags">${p?`<span class="tag tprio">Prioriteit ${p}</span>`:""}${t.filter(x=>TAGTXT[x]).map(x=>`<span class="tag t${esc(x)}">${esc(TAGTXT[x])}</span>`).join("")}${drop?'<span class="tag t4p">Prijs verlaagd</span>':""}${isOptie(l)&&!gone(l)?`<span class="tag toptie">${esc(av)}</span>`:""}${extra.map(x=>`<span class="tag tgrey">${x}</span>`).join("")}</div>
+  ${l.max2_tekst?`<div class="meta">“${esc(l.max2_tekst)}”</div>`:""}
+  <div class="meta">${esc(l.bron)} · gevonden ${esc(fmtDate(l.first_seen))}${l.beschikbaar_vanaf?" · beschikbaar: "+esc(l.beschikbaar_vanaf):""}${who}${opened[l.id]?" · link geopend "+esc(fmtDate(opened[l.id])):""}${also}</div>
+  <div class="acts">${STATUSES.map(([k,n])=>`<button data-st="${k}" aria-pressed="${st===k}">${n}</button>`).join("")}<a class="go" href="${esc(url)}" target="_blank" rel="noopener">Bekijk bij makelaar →</a></div>
+  ${st==="afgevallen"?`<div class="why">Waarom? ${REDENEN.map(([k,n])=>`<button data-reden="${k}" aria-pressed="${status[l.id]?.reden===k}">${esc(n)}</button>`).join("")}</div>`:""}
+ </div></article>`;
+}
+function listHtml(L){
+ if($("fSort").value!=="new")return `<div class="cards">${L.map(cardHtml).join("")}</div>`;
+ const g=[["Nieuw","new",L.filter(l=>fresh(l))],["Eerder gevonden","",L.filter(l=>!fresh(l)&&!gone(l))],["Verhuurd of niet meer online","",L.filter(gone)]].filter(x=>x[2].length);
+ if(g.length===1&&!g[0][1])return `<div class="cards">${L.map(cardHtml).join("")}</div>`;
+ return g.map(([t,c,ls])=>`<h2 class="grp ${c}">${t} <span>${ls.length} ${ls.length===1?"woning":"woningen"}</span></h2><div class="cards">${ls.map(cardHtml).join("")}</div>`).join("");
+}
+function render(){
+ const P=pool(),L=visible();
+ $("tabs").innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${n}<span class="n">${P.filter(l=>inTab(stOf(l),k)).length}</span></button>`).join("");
+ $("cards").innerHTML=L.length?listHtml(L):`<div class="empty">Geen woningen met deze filters. Probeer "Heel Amsterdam" of "Alles".</div>`;
+ const late=everything().filter(l=>gone(l)&&["interessant","gereageerd"].includes(stOf(l)));
+ $("notice").innerHTML=late.length&&!pressed("fWeg")?`<div class="notice"><span>${late.length===1?"1 woning die jullie interessant vonden is":late.length+" woningen die jullie interessant vonden zijn"} inmiddels verhuurd of niet meer online: ${late.slice(0,4).map(l=>esc(l.adres||"")).join("; ")}.</span><button id="showLate">Laat zien</button></div>`:"";
+ drawMap();drawWlist();
+ const live=D.listings.filter(l=>!gone(l)&&(l.tags||[]).includes("4p")),inP=live.filter(l=>prio[wijkOf(l)]);
+ const todo=inP.filter(l=>stOf(l)==="nieuw"&&!(l.tags||[]).includes("klein")).length;
+ $("stats").innerHTML=`<div><b>${live.filter(fresh).length}</b>nieuw${prevVisit?" sinds "+esc(fmtDate(prevVisit)):" vandaag"}</div><div><b>${todo}</b>nog te bekijken in jullie wijken</div><div><b>${inP.length}</b>in jullie wijken</div><div><b>${live.length}</b>in heel Amsterdam</div>`;
+}
+function reveal(id){
+ const c=$("c-"+id);if(!c)return;
+ if(desktop()){const lw=$("list");const top=c.getBoundingClientRect().top-lw.getBoundingClientRect().top+lw.scrollTop-14;lw.scrollTo({top})}
+ else{const m=document.querySelector(".mapwrap"),off=getComputedStyle(m).position==="sticky"?m.offsetHeight+8:16;window.scrollTo({top:c.getBoundingClientRect().top+scrollY-off,behavior:"smooth"})}
+}
+function select(id,scroll,keep){
+ sel=sel===id&&!keep?null:id;
+ const l=sel&&everything().find(x=>x.id===sel);if(l&&!scroll)panTo(l);
+ render();if(sel&&scroll)reveal(id);
+}
+document.addEventListener("click",e=>{
+ const tb=e.target.closest("button[data-tab]");if(tb){tab=tb.dataset.tab;hold.clear();render();return}
+ if(e.target.closest("#showLate")){$("fWeg").setAttribute("aria-pressed","true");tab="all";render();return}
+});
+$("cards").addEventListener("click",e=>{
+ const b=e.target.closest("button[data-st]"),c=e.target.closest(".card");
+ if(b&&c){setStatus(c.dataset.id,b.dataset.st);return}
+ const r=e.target.closest("button[data-reden]");
+ if(r&&c){const id=c.dataset.id,cur=status[id]?.reden;setStatus(id,"afgevallen",cur===r.dataset.reden?null:r.dataset.reden);return}
+ const a=e.target.closest("a.go");
+ if(a&&c){opened[c.dataset.id]=new Date().toISOString();store.set("hj-opened",opened);return}
+ if(c&&!e.target.closest("a"))select(c.dataset.id,false);
+});
+$("cards").addEventListener("mouseover",e=>{const c=e.target.closest(".card");document.querySelectorAll(".pin.hl").forEach(p=>p.classList.remove("hl"));if(c){const p=document.querySelector(`.pin[data-id="${CSS.escape(c.dataset.id)}"]`);if(p){p.classList.add("hl");p.parentNode.appendChild(p)}}});
+$("cards").addEventListener("mouseleave",()=>document.querySelectorAll(".pin.hl").forEach(p=>p.classList.remove("hl")));
+["fMax2","fKlein","fOptie","fWeg"].forEach(i=>$(i).onclick=()=>{$(i).setAttribute("aria-pressed",!pressed(i));render()});
+["fPrio","fSort"].forEach(i=>$(i).onchange=render);
+document.addEventListener("keydown",e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName))return;
+ const k=e.key.toLowerCase(),L=visible();if(!L.length)return;
+ if(k==="j"||k==="k"){e.preventDefault();let i=L.findIndex(l=>l.id===sel);i=i<0?0:Math.max(0,Math.min(L.length-1,i+(k==="j"?1:-1)));sel=L[i].id;panTo(L[i]);render();reveal(sel);return}
+ const n="1234".indexOf(k);
+ if(n>=0&&sel&&L.some(l=>l.id===sel)){e.preventDefault();const i=L.findIndex(l=>l.id===sel),next=L[i+1]||L[i-1];const id=sel;
+  if(!inTab(STATUSES[n][0],tab)&&next)sel=next.id;setStatus(id,STATUSES[n][0])}
+});
+
+/* ---------- gedeelde staat: de iCloud-database van de Huizenjacht-app ----------
+   Woning  (recordName = woning-id): json
+   Meta    ("run"): last_run, report
+   Oordeel ("<woning>~<gebruiker>", ieder alleen zijn eigen): woning, s, reden, naam, at  -> de jongste per woning telt
+   Wijken  ("wijken~<gebruiker>"): p1, p2, naam, at                                       -> de jongste telt
+   Lezen kan iedereen; schrijven na inloggen met een Apple ID (net als in de app). */
+let me="",pdb=null,ckc=null,lastWijkenAt=0;
+const msgBox=(()=>{const d=document.createElement("div");$("list").insertBefore(d,$("notice"));return d})();
+function msg(t,err){msgBox.innerHTML=t?`<div class="notice${err?" err":""}"><span>${t}</span></div>`:""}
+const ckErr=e=>esc((e&&(e.reason||e.serverErrorCode||e.ckErrorCode||e.message))||String(e));
+let naam=store.get("hj-naam")||"";
+$("naam").value=naam;
+$("naam").addEventListener("change",()=>{naam=$("naam").value.trim();store.set("hj-naam",naam);showWho()});
+function showWho(){
+ $("naamWrap").hidden=!me;
+ $("whoTxt").textContent=me?(naam?"Ingelogd als "+naam+".":"Ingelogd. Vul je naam in, dan zien de anderen wie wat deed."):"Bekijken kan zo. Log in met je Apple ID om statussen en wijken te delen.";
+}
+function needLogin(){
+ if(me)return false;
+ msg("Log eerst in met je Apple ID (knop rechtsboven). Dan zien de anderen jouw keuze ook, net als in de app.",true);
+ return true;
+}
+async function saveOwn(rec){
+ const r=await pdb.newRecordsBatch().forceReplace(rec).commit();
+ if(r.hasErrors)throw r.errors[0];
+}
+async function setStatus(id,s,reden){
+ if(!pdb||needLogin())return;
+ const prev=status[id];
+ if(reden===undefined)reden=s==="afgevallen"&&prev&&prev.s==="afgevallen"?prev.reden||null:null;
+ const at=Date.now();
+ status[id]={s,at,naam:naam||null};if(s==="afgevallen"&&reden)status[id].reden=reden;
+ if(s==="afgevallen"&&!reden)hold.add(id);else hold.delete(id);render();
+ const f={woning:{value:id},s:{value:s},at:{value:at,type:"TIMESTAMP"}};
+ if(status[id].reden)f.reden={value:status[id].reden};
+ if(naam)f.naam={value:naam};
+ try{await saveOwn({recordType:"Oordeel",recordName:id+"~"+me,fields:f});msg("")}
+ catch(e){msg("Status kon niet worden gedeeld: "+ckErr(e),true)}
+}
+async function savePrio(){
+ if(!pdb||needLogin())return;
+ const p1=Object.keys(prio).filter(k=>prio[k]===1),p2=Object.keys(prio).filter(k=>prio[k]===2),at=Date.now();
+ lastWijkenAt=at;
+ const f={p1:{value:p1,type:"STRING_LIST"},p2:{value:p2,type:"STRING_LIST"},at:{value:at,type:"TIMESTAMP"}};
+ if(naam)f.naam={value:naam};
+ try{await saveOwn({recordType:"Wijken",recordName:"wijken~"+me,fields:f});msg("")}
+ catch(e){msg("Wijken konden niet worden gedeeld: "+ckErr(e),true)}
+}
+async function queryAll(recordType,desiredKeys){
+ let out=[],r=await pdb.performQuery({recordType},{resultsLimit:200,desiredKeys});
+ for(;;){
+  if(r.hasErrors)throw r.errors[0];
+  out=out.concat(r.records||[]);
+  if(!r.moreComing)return out;
+  r=await pdb.performQuery(r);
+ }
+}
+const val=(r,k)=>r.fields&&r.fields[k]?r.fields[k].value:undefined;
+let loaded=false;
+async function refresh(){
+ const [wo,oo,wk,meta]=await Promise.all([queryAll("Woning",["json"]),queryAll("Oordeel"),queryAll("Wijken"),pdb.fetchRecords(["run"]).catch(()=>null)]);
+ // woningen
+ const all=[];for(const r of wo){try{all.push(JSON.parse(val(r,"json")))}catch(e){}}
+ const lr=meta&&!meta.hasErrors&&meta.records[0]?val(meta.records[0],"last_run"):null;
+ let rep={};try{rep=JSON.parse(meta&&!meta.hasErrors&&meta.records[0]&&val(meta.records[0],"report")||"{}")}catch(e){}
+ const isGone=l=>l.status==="verhuurd"||l.soort==="koop";
+ D={last_run:lr||all.map(l=>l.last_seen||"").sort().pop(),report:rep,listings:all.filter(l=>!isGone(l)),niet_beschikbaar:all.filter(isGone)};
+ // oordelen: jongste per woning
+ const best={};
+ for(const r of oo){const w=val(r,"woning"),s=val(r,"s");if(!w||!s)continue;
+  const at=val(r,"at")||(r.modified&&r.modified.timestamp)||0;
+  if(!best[w]||best[w].at<at)best[w]={s,at,reden:val(r,"reden")||null,naam:val(r,"naam")||null}}
+ // eigen, nog niet bevestigde wijziging niet terugdraaien
+ for(const id in status){if(!best[id]||best[id].at<status[id].at)best[id]=status[id]}
+ status=best;
+ // wijken: de jongste keuze van iedereen
+ let w=null;for(const r of wk){const at=val(r,"at")||(r.modified&&r.modified.timestamp)||0;if(!w||w.at<at)w={at,p1:val(r,"p1")||[],p2:val(r,"p2")||[],naam:val(r,"naam")}}
+ if(w&&w.at>=lastWijkenAt){lastWijkenAt=w.at;prio={};w.p1.forEach(n=>prio[n]=1);w.p2.forEach(n=>prio[n]=2)}
+ if(!loaded){loaded=true;computeBase()}
+ header();render();
+}
+function header(){
+ const run=new Date(D.last_run);
+ $("sub").textContent=`Huurhuizen met 3+ slaapkamers, max € 5.000, vanaf 100 m². Laatste check: ${isNaN(run)?"?":run.toLocaleString("nl-NL",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}.`;
+ const rep=D.report||{},n=v=>v==null?"":esc(v);
+ $("foot").innerHTML=`Bronnen bij de laatste check. Verhuurde woningen en koopwoningen staan niet in de lijst; onder optie is gemarkeerd. Gegevens komen uit dezelfde iCloud-database als de iPhone-app.<table><tr><th>Makelaar</th><th>Amsterdam</th><th>passend</th><th>onder optie</th><th>verhuurd</th><th>nieuw</th></tr>${Object.entries(rep).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${n(v.op_site)}</td><td>${n(v.kandidaten)}</td><td>${n(v.onder_optie)}</td><td>${n(v.verhuurd)}</td><td>${n(v.nieuw)}</td></tr>${v.waarschuwing?`<tr><td colspan="6" class="warn">Let op: ${esc(v.waarschuwing)}</td></tr>`:""}`).join("")}</table>`;
+}
+function watchAuth(){
+ ckc.whenUserSignsIn().then(u=>{me=u.userRecordName;showWho();msg("");
+  ckc.whenUserSignsOut().then(()=>{me="";showWho();watchAuth()})}).catch(()=>{});
+}
+async function start(){
+ const tok=(window.HJ_CONFIG||{}).apiToken;
+ if(!tok){$("whoTxt").textContent="";$("cards").innerHTML=`<div class="empty">De koppeling met iCloud is nog niet ingesteld (API-token ontbreekt in config.js).</div>`;return}
+ for(let i=0;!window.CloudKit&&i<100;i++)await new Promise(r=>setTimeout(r,100));
+ if(!window.CloudKit){$("cards").innerHTML=`<div class="empty">Kon iCloud niet laden. Staat er een adblocker aan voor cdn.apple-cloudkit.com?</div>`;return}
+ CloudKit.configure({locale:"nl-nl",containers:[{containerIdentifier:"iCloud.com.maxba.huizenjacht",environment:(window.HJ_CONFIG||{}).environment||"production",
+  apiTokenAuth:{apiToken:tok,persist:true,signInButton:{id:"apple-sign-in-button",theme:"white-with-outline"},signOutButton:{id:"apple-sign-out-button",theme:"white-with-outline"}}}]});
+ ckc=CloudKit.getDefaultContainer();pdb=ckc.publicCloudDatabase;
+ try{const u=await ckc.setUpAuth();if(u){me=u.userRecordName;ckc.whenUserSignsOut().then(()=>{me="";showWho();watchAuth()})}else watchAuth()}
+ catch(e){msg("Inloggen is nu niet beschikbaar: "+ckErr(e),true)}
+ showWho();
+ try{await refresh()}catch(e){$("cards").innerHTML=`<div class="empty">Kon de woningen niet laden uit iCloud (${ckErr(e)}).</div>`;return}
+ setInterval(()=>{if(!document.hidden)refresh().catch(()=>{})},120000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh().catch(()=>{})});
+}
+fetch("wijken.json").then(r=>r.json()).then(w=>{
+ W=w;const ro=new ResizeObserver(drawMap);ro.observe($("map"));start();
+}).catch(e=>{$("cards").innerHTML=`<div class="empty">Kon de kaart niet laden (${esc(e.message)}).</div>`});
+}
+</script>
+</body>
+</html>
