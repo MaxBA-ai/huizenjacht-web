@@ -137,6 +137,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 .acts button{font-size:13px;padding:5px 11px;min-height:34px}
 .acts button[data-st=interessant][aria-pressed=true]{background:var(--green);border-color:var(--green);color:light-dark(#fff,#0c1a13)}
 .acts button[data-st=gereageerd][aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0b1226)}
+.notes{display:grid;gap:6px;margin-top:6px;font-size:14px}
+.note{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:7px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note .by{font-size:12.5px;color:var(--mute);display:block;white-space:normal}
+.note .by b{color:var(--ink);font-weight:600}
+.notes textarea{font:inherit;font-size:14px;width:100%;min-height:72px;border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:var(--card);color:var(--ink);resize:vertical}
+.nrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.nrow button{font-size:13px;padding:5px 11px;min-height:34px}
 .why{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
 .why button{font-size:13px;padding:5px 11px;min-height:34px}
 .why button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -337,8 +344,18 @@ function cardHtml(l){
   ${l.max2_tekst?`<div class="meta">“${esc(l.max2_tekst)}”</div>`:""}
   <div class="meta">${esc(l.bron)} · gevonden ${esc(fmtDate(l.first_seen))}${l.beschikbaar_vanaf?" · beschikbaar: "+esc(l.beschikbaar_vanaf):""}${who}${opened[l.id]?" · link geopend "+esc(fmtDate(opened[l.id])):""}${also}</div>
   <div class="acts">${STATUSES.map(([k,n])=>`<button data-st="${k}" aria-pressed="${st===k}">${n}</button>`).join("")}<a class="go" href="${esc(url)}" target="_blank" rel="noopener">Bekijk bij makelaar →</a></div>
+  ${notesHtml(l)}
   ${st==="afgevallen"?`<div class="why">Waarom? ${REDENEN.map(([k,n])=>`<button data-reden="${k}" aria-pressed="${status[l.id]?.reden===k}">${esc(n)}</button>`).join("")}</div>`:""}
  </div></article>`;
+}
+let notes={},editing=null,draft="";
+function fmtWhen(ms){const d=new Date(ms);return isNaN(d)?"":d.toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
+function notesHtml(l){
+ const ns=(notes[l.id]||[]).filter(n=>n.tekst&&n.tekst.trim()).sort((a,b)=>b.at-a.at),mine=ns.find(n=>n.mine);
+ const list=ns.map(n=>`<div class="note"><span class="by"><b>${esc(n.naam||"Iemand")}</b> · ${esc(fmtWhen(n.at))}</span>${esc(n.tekst)}</div>`).join("");
+ const ed=editing===l.id?`<textarea class="note-in" data-id="${esc(l.id)}" maxlength="2000" placeholder="Bijv. bezichtiging vrijdag 17:00, makelaar reageert snel">${esc(draft)}</textarea><div class="nrow"><button data-note="save">Opslaan</button>${mine?'<button data-note="del">Verwijderen</button>':""}<button data-note="cancel">Annuleren</button></div>`
+  :`<div class="nrow"><button data-note="edit">${mine?"Mijn notitie bewerken":"+ Notitie"}</button></div>`;
+ return `<div class="notes">${list}${ed}</div>`;
 }
 function listHtml(L){
  if($("fSort").value!=="new")return `<div class="cards">${L.map(cardHtml).join("")}</div>`;
@@ -372,14 +389,23 @@ document.addEventListener("click",e=>{
  if(e.target.closest("#showLate")){$("fWeg").setAttribute("aria-pressed","true");tab="all";render();return}
 });
 $("cards").addEventListener("click",e=>{
+ const nb=e.target.closest("button[data-note]"),nc=e.target.closest(".card");
+ if(nb&&nc){const id=nc.dataset.id,a=nb.dataset.note;
+  if(a==="edit"){if(needLogin())return;editing=id;draft=((notes[id]||[]).find(n=>n.mine)||{}).tekst||"";render();const t=document.querySelector("textarea.note-in");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
+  else if(a==="cancel"){editing=null;render()}
+  else if(a==="save"){const t=nc.querySelector("textarea.note-in");saveNote(id,t?t.value.trim():"")}
+  else if(a==="del")saveNote(id,"");
+  return}
+ if(e.target.closest("textarea"))return;
  const b=e.target.closest("button[data-st]"),c=e.target.closest(".card");
  if(b&&c){setStatus(c.dataset.id,b.dataset.st);return}
  const r=e.target.closest("button[data-reden]");
  if(r&&c){const id=c.dataset.id,cur=status[id]?.reden;setStatus(id,"afgevallen",cur===r.dataset.reden?null:r.dataset.reden);return}
  const a=e.target.closest("a.go");
  if(a&&c){opened[c.dataset.id]=new Date().toISOString();store.set("hj-opened",opened);return}
- if(c&&!e.target.closest("a"))select(c.dataset.id,false);
+ if(c&&!e.target.closest("a,.note"))select(c.dataset.id,false);
 });
+$("cards").addEventListener("input",e=>{if(e.target.matches("textarea.note-in"))draft=e.target.value});
 $("cards").addEventListener("mouseover",e=>{const c=e.target.closest(".card");document.querySelectorAll(".pin.hl").forEach(p=>p.classList.remove("hl"));if(c){const p=document.querySelector(`.pin[data-id="${CSS.escape(c.dataset.id)}"]`);if(p){p.classList.add("hl");p.parentNode.appendChild(p)}}});
 $("cards").addEventListener("mouseleave",()=>document.querySelectorAll(".pin.hl").forEach(p=>p.classList.remove("hl")));
 ["fMax2","fKlein","fOptie","fWeg"].forEach(i=>$(i).onclick=()=>{$(i).setAttribute("aria-pressed",!pressed(i));render()});
@@ -432,6 +458,16 @@ async function setStatus(id,s,reden){
  try{await saveOwn({recordType:"Oordeel",recordName:id+"~"+me,fields:f});msg("")}
  catch(e){msg("Status kon niet worden gedeeld: "+ckErr(e),true)}
 }
+async function saveNote(id,tekst){
+ if(!pdb||needLogin())return;
+ const at=Date.now(),list=(notes[id]||[]).filter(n=>!n.mine);
+ if(tekst)list.push({tekst,naam:naam||null,at,mine:true});
+ notes[id]=list;editing=null;draft="";render();
+ const f={woning:{value:id},tekst:{value:tekst},at:{value:at,type:"TIMESTAMP"}};
+ if(naam)f.naam={value:naam};
+ try{await saveOwn({recordType:"Notitie",recordName:id+"~"+me,fields:f});msg("")}
+ catch(e){msg("Notitie kon niet worden gedeeld: "+ckErr(e),true)}
+}
 async function savePrio(){
  if(!pdb||needLogin())return;
  const p1=Object.keys(prio).filter(k=>prio[k]===1),p2=Object.keys(prio).filter(k=>prio[k]===2),at=Date.now();
@@ -453,7 +489,7 @@ async function queryAll(recordType,desiredKeys){
 const val=(r,k)=>r.fields&&r.fields[k]?r.fields[k].value:undefined;
 let loaded=false;
 async function refresh(){
- const [wo,oo,wk,meta]=await Promise.all([queryAll("Woning",["json"]),queryAll("Oordeel"),queryAll("Wijken"),pdb.fetchRecords(["run"]).catch(()=>null)]);
+ const [wo,oo,wk,meta,no]=await Promise.all([queryAll("Woning",["json"]),queryAll("Oordeel"),queryAll("Wijken"),pdb.fetchRecords(["run"]).catch(()=>null),queryAll("Notitie").catch(()=>null)]);
  // woningen
  const all=[];for(const r of wo){try{all.push(JSON.parse(val(r,"json")))}catch(e){}}
  const lr=meta&&!meta.hasErrors&&meta.records[0]?val(meta.records[0],"last_run"):null;
@@ -468,11 +504,18 @@ async function refresh(){
  // eigen, nog niet bevestigde wijziging niet terugdraaien
  for(const id in status){if(!best[id]||best[id].at<status[id].at)best[id]=status[id]}
  status=best;
+ // notities: per woning die van iedereen; eigen, nog niet bevestigde wijziging niet terugdraaien
+ if(no){const nn={};
+  for(const r of no){const w=val(r,"woning");if(!w)continue;
+   const n={tekst:val(r,"tekst")||"",naam:val(r,"naam")||null,at:val(r,"at")||(r.modified&&r.modified.timestamp)||0,mine:!!me&&r.recordName===w+"~"+me};
+   (nn[w]=nn[w]||[]).push(n)}
+  for(const w in notes){const m=notes[w].find(n=>n.mine),srv=(nn[w]||[]).find(n=>n.mine);if(m&&(!srv||srv.at<m.at)){nn[w]=(nn[w]||[]).filter(n=>!n.mine).concat(m)}}
+  notes=nn}
  // wijken: de jongste keuze van iedereen
  let w=null;for(const r of wk){const at=val(r,"at")||(r.modified&&r.modified.timestamp)||0;if(!w||w.at<at)w={at,p1:val(r,"p1")||[],p2:val(r,"p2")||[],naam:val(r,"naam")}}
  if(w&&w.at>=lastWijkenAt){lastWijkenAt=w.at;prio={};w.p1.forEach(n=>prio[n]=1);w.p2.forEach(n=>prio[n]=2)}
  if(!loaded){loaded=true;computeBase()}
- header();render();
+ header();if(editing&&document.activeElement&&document.activeElement.matches("textarea.note-in"))return;render();
 }
 function header(){
  const run=new Date(D.last_run);
@@ -481,8 +524,8 @@ function header(){
  $("foot").innerHTML=`Bronnen bij de laatste check. Verhuurde woningen en koopwoningen staan niet in de lijst; onder optie is gemarkeerd. Gegevens komen uit dezelfde iCloud-database als de iPhone-app.<table><tr><th>Makelaar</th><th>Amsterdam</th><th>passend</th><th>onder optie</th><th>verhuurd</th><th>nieuw</th></tr>${Object.entries(rep).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${n(v.op_site)}</td><td>${n(v.kandidaten)}</td><td>${n(v.onder_optie)}</td><td>${n(v.verhuurd)}</td><td>${n(v.nieuw)}</td></tr>${v.waarschuwing?`<tr><td colspan="6" class="warn">Let op: ${esc(v.waarschuwing)}</td></tr>`:""}`).join("")}</table>`;
 }
 function watchAuth(){
- ckc.whenUserSignsIn().then(u=>{me=u.userRecordName;showWho();msg("");
-  ckc.whenUserSignsOut().then(()=>{me="";showWho();watchAuth()})}).catch(()=>{});
+ ckc.whenUserSignsIn().then(u=>{me=u.userRecordName;showWho();msg("");refresh().catch(()=>{});
+  ckc.whenUserSignsOut().then(()=>{me="";showWho();refresh().catch(()=>{});watchAuth()})}).catch(()=>{});
 }
 async function start(){
  const tok=(window.HJ_CONFIG||{}).apiToken;
