@@ -12,7 +12,7 @@ const TYPES = {
   Notitie: ["woning", "tekst", "naam", "at"],
   Wijken: ["p1", "p2", "naam", "at"],
 };
-const ORIGINS = ["https://maxba-ai.github.io"];
+const ORIGINS = ["https://maxba-ai.github.io", "https://huizenjacht-web.vercel.app"];
 
 function check(body) {
   const ops = body && body.operations;
