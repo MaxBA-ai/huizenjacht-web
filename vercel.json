@@ -1,0 +1,6 @@
+{
+  "redirects": [
+    { "source": "/", "destination": "https://maxba-ai.github.io/huizenjacht-web/", "permanent": false },
+    { "source": "/((?!api/).*)", "destination": "https://maxba-ai.github.io/huizenjacht-web/", "permanent": false }
+  ]
+}
