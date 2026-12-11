@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Huizenjacht Amsterdam</title>
 <script src="config.js"></script>
-<script src="https://cdn.apple-cloudkit.com/ck/2/cloudkit.js" async></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -30,9 +29,8 @@ h1{font-size:clamp(24px,2.6vw,32px)}
 header{background:var(--red);color:#fff;padding:14px max(2vw,16px) 12px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
 header p{margin:4px 0 0;opacity:.92;font-size:14px}
 .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+.who select{color:#16181b;background:#fff;border:0}
 .who input{font:inherit;font-size:14px;border:0;border-radius:999px;padding:7px 13px;min-height:36px;width:150px;color:#16181b}
-.who .ckbtn{min-height:36px;display:flex;align-items:center}
-.who .ckbtn:empty{display:none}
 .notice.err{border-color:var(--orange)}
 .stats{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
 .stats b{display:block;font:700 26px/1 "Inter Tight",sans-serif}
@@ -167,7 +165,7 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-wi
   <p id="sub">Huurhuizen met 3+ slaapkamers, max € 5.000, vanaf 100 m². Laden…</p>
  </div>
  <div class="stats" id="stats"></div>
- <div class="who" id="who"><span id="whoTxt">Verbinden met iCloud…</span><label id="naamWrap" hidden>Je naam <input id="naam" maxlength="30" placeholder="bijv. Max" autocomplete="given-name"></label><div class="ckbtn" id="apple-sign-in-button"></div><div class="ckbtn" id="apple-sign-out-button"></div></div>
+ <div class="who" id="who"></div>
 </header>
 <div class="bar" id="filters">
  <div class="tabs" id="tabs" role="group" aria-label="Status"></div>
@@ -391,7 +389,7 @@ document.addEventListener("click",e=>{
 $("cards").addEventListener("click",e=>{
  const nb=e.target.closest("button[data-note]"),nc=e.target.closest(".card");
  if(nb&&nc){const id=nc.dataset.id,a=nb.dataset.note;
-  if(a==="edit"){if(needLogin())return;editing=id;draft=((notes[id]||[]).find(n=>n.mine)||{}).tekst||"";render();const t=document.querySelector("textarea.note-in");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
+  if(a==="edit"){if(needName())return;editing=id;draft=((notes[id]||[]).find(n=>n.mine)||{}).tekst||"";render();const t=document.querySelector("textarea.note-in");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
   else if(a==="cancel"){editing=null;render()}
   else if(a==="save"){const t=nc.querySelector("textarea.note-in");saveNote(id,t?t.value.trim():"")}
   else if(a==="del")saveNote(id,"");
@@ -420,102 +418,126 @@ document.addEventListener("keydown",e=>{
 });
 
 /* ---------- gedeelde staat: de iCloud-database van de Huizenjacht-app ----------
-   Woning  (recordName = woning-id): json
-   Meta    ("run"): last_run, report
-   Oordeel ("<woning>~<gebruiker>", ieder alleen zijn eigen): woning, s, reden, naam, at  -> de jongste per woning telt
-   Wijken  ("wijken~<gebruiker>"): p1, p2, naam, at                                       -> de jongste telt
-   Lezen kan iedereen; schrijven na inloggen met een Apple ID (net als in de app). */
-let me="",pdb=null,ckc=null,lastWijkenAt=0;
+   Woning  (recordName = woning-id): json            Meta ("run"): last_run, report
+   Oordeel ("<woning>~<wie>"): woning, s, reden, naam, at   -> per woning telt de jongste
+   Notitie ("<woning>~<wie>"): woning, tekst, naam, at      -> per persoon de jongste, lege tekst = weg
+   Wijken  ("wijken~<wie>"): p1, p2, naam, at               -> de jongste telt
+   De app schrijft als "<woning>~<iCloud-gebruiker>", deze site als "<woning>~web-<naam>".
+   Geen Apple ID nodig: de site praat met CloudKit via een server-to-server-sleutel (config.js). */
+const CFG=window.HJ_CONFIG||{},CK_ENV=CFG.environment||"production";
+const CK_BASE=`/database/1/iCloud.com.maxba.huizenjacht/${CK_ENV}/public/`;
+let lastWijkenAt=0,ckKey=null;
 const msgBox=(()=>{const d=document.createElement("div");$("list").insertBefore(d,$("notice"));return d})();
 function msg(t,err){msgBox.innerHTML=t?`<div class="notice${err?" err":""}"><span>${t}</span></div>`:""}
-const ckErr=e=>esc((e&&(e.reason||e.serverErrorCode||e.ckErrorCode||e.message))||String(e));
+const ckErr=e=>esc((e&&(e.reason||e.serverErrorCode||e.message))||String(e));
 let naam=store.get("hj-naam")||"";
-$("naam").value=naam;
-$("naam").addEventListener("change",()=>{naam=$("naam").value.trim();store.set("hj-naam",naam);showWho()});
-function showWho(){
- $("naamWrap").hidden=!me;
- $("whoTxt").textContent=me?(naam?"Ingelogd als "+naam+".":"Ingelogd. Vul je naam in, dan zien de anderen wie wat deed."):"Bekijken kan zo. Log in met je Apple ID om statussen en wijken te delen.";
+const me=()=>naam?"web-"+naam.toLowerCase().replace(/[^a-z0-9]+/g,"-"):"";
+const keyOf=(n,rn)=>n?n.trim().toLowerCase():rn;
+function knownNames(){
+ const s=new Set((CFG.namen||[]).filter(Boolean));
+ for(const id in status)if(status[id].naam)s.add(status[id].naam);
+ for(const w in notes)for(const n of notes[w])if(n.naam)s.add(n.naam);
+ if(naam)s.add(naam);return[...s].sort((a,b)=>a.localeCompare(b,"nl"));
 }
-function needLogin(){
- if(me)return false;
- msg("Log eerst in met je Apple ID (knop rechtsboven). Dan zien de anderen jouw keuze ook, net als in de app.",true);
+function showWho(){
+ const ns=knownNames();
+ $("who").innerHTML=`<label>Wie ben jij? <select id="naamSel"><option value="">Kies…</option>${ns.map(n=>`<option${n===naam?" selected":""}>${esc(n)}</option>`).join("")}<option value="+">Andere naam…</option></select></label>`;
+ $("naamSel").onchange=e=>{let v=e.target.value;if(v==="+"){v=(prompt("Je naam")||"").trim();if(!v){showWho();return}}
+  naam=v;store.set("hj-naam",naam);msg("");refreshMine();showWho();render()};
+}
+function needName(){
+ if(naam)return false;
+ msg("Kies eerst rechtsboven wie je bent. Dan zien de anderen wie wat deed.",true);$("naamSel")&&$("naamSel").focus();
  return true;
 }
+/* --- server-to-server: ondertekenen met de sleutel uit config.js (ECDSA P-256) --- */
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function importKey(){
+ if(ckKey)return ckKey;
+ const der=Uint8Array.from(atob(CFG.keyPkcs8),c=>c.charCodeAt(0));
+ return ckKey=await crypto.subtle.importKey("pkcs8",der,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+}
+function rawToDer(raw){
+ const enc=b=>{let i=0;while(i<b.length-1&&b[i]===0)i++;b=b.slice(i);if(b[0]&0x80)b=Uint8Array.of(0,...b);return Uint8Array.of(2,b.length,...b)};
+ const r=enc(raw.slice(0,32)),s=enc(raw.slice(32));return Uint8Array.of(0x30,r.length+s.length,...r,...s);
+}
+async function ck(op,body){
+ const sub=CK_BASE+op,data=JSON.stringify(body),date=new Date().toISOString().replace(/\.\d+Z$/,"Z");
+ const h=b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(data)));
+ const sig=new Uint8Array(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},await importKey(),new TextEncoder().encode(`${date}:${h}:${sub}`)));
+ const r=await fetch("https://api.apple-cloudkit.com"+sub,{method:"POST",body:data,headers:{"Content-Type":"text/plain",
+  "X-Apple-CloudKit-Request-KeyID":CFG.keyId,"X-Apple-CloudKit-Request-ISO8601Date":date,"X-Apple-CloudKit-Request-SignatureV1":b64(rawToDer(sig))}});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw{reason:j.reason||("HTTP "+r.status),serverErrorCode:j.serverErrorCode};
+ return j;
+}
+async function queryAll(recordType,desiredKeys){
+ let out=[],marker=null;
+ do{const body={query:{recordType},resultsLimit:200};if(desiredKeys)body.desiredKeys=desiredKeys;if(marker)body.continuationMarker=marker;
+  const r=await ck("records/query",body);out=out.concat((r.records||[]).filter(x=>!x.serverErrorCode));marker=r.continuationMarker}while(marker);
+ return out;
+}
 async function saveOwn(rec){
- const r=await pdb.newRecordsBatch().forceReplace(rec).commit();
- if(r.hasErrors)throw r.errors[0];
+ const r=await ck("records/modify",{operations:[{operationType:"forceReplace",record:rec}],atomic:false});
+ const e=(r.records||[]).find(x=>x.serverErrorCode);if(e)throw e;
 }
 async function setStatus(id,s,reden){
- if(!pdb||needLogin())return;
+ if(needName())return;
  const prev=status[id];
  if(reden===undefined)reden=s==="afgevallen"&&prev&&prev.s==="afgevallen"?prev.reden||null:null;
  const at=Date.now();
- status[id]={s,at,naam:naam||null};if(s==="afgevallen"&&reden)status[id].reden=reden;
+ status[id]={s,at,naam};if(s==="afgevallen"&&reden)status[id].reden=reden;
  if(s==="afgevallen"&&!reden)hold.add(id);else hold.delete(id);render();
- const f={woning:{value:id},s:{value:s},at:{value:at,type:"TIMESTAMP"}};
+ const f={woning:{value:id},s:{value:s},naam:{value:naam},at:{value:at,type:"TIMESTAMP"}};
  if(status[id].reden)f.reden={value:status[id].reden};
- if(naam)f.naam={value:naam};
- try{await saveOwn({recordType:"Oordeel",recordName:id+"~"+me,fields:f});msg("")}
+ try{await saveOwn({recordType:"Oordeel",recordName:id+"~"+me(),fields:f});msg("")}
  catch(e){msg("Status kon niet worden gedeeld: "+ckErr(e),true)}
 }
 async function saveNote(id,tekst){
- if(!pdb||needLogin())return;
- const at=Date.now(),list=(notes[id]||[]).filter(n=>!n.mine);
- if(tekst)list.push({tekst,naam:naam||null,at,mine:true});
+ if(needName())return;
+ const at=Date.now(),k=keyOf(naam),list=(notes[id]||[]).filter(n=>n.k!==k);
+ list.push({k,tekst,naam,at,mine:true});
  notes[id]=list;editing=null;draft="";render();
- const f={woning:{value:id},tekst:{value:tekst},at:{value:at,type:"TIMESTAMP"}};
- if(naam)f.naam={value:naam};
- try{await saveOwn({recordType:"Notitie",recordName:id+"~"+me,fields:f});msg("")}
+ const f={woning:{value:id},tekst:{value:tekst},naam:{value:naam},at:{value:at,type:"TIMESTAMP"}};
+ try{await saveOwn({recordType:"Notitie",recordName:id+"~"+me(),fields:f});msg("")}
  catch(e){msg("Notitie kon niet worden gedeeld: "+ckErr(e),true)}
 }
 async function savePrio(){
- if(!pdb||needLogin())return;
+ if(needName())return;
  const p1=Object.keys(prio).filter(k=>prio[k]===1),p2=Object.keys(prio).filter(k=>prio[k]===2),at=Date.now();
  lastWijkenAt=at;
- const f={p1:{value:p1,type:"STRING_LIST"},p2:{value:p2,type:"STRING_LIST"},at:{value:at,type:"TIMESTAMP"}};
- if(naam)f.naam={value:naam};
- try{await saveOwn({recordType:"Wijken",recordName:"wijken~"+me,fields:f});msg("")}
+ const f={p1:{value:p1,type:"STRING_LIST"},p2:{value:p2,type:"STRING_LIST"},naam:{value:naam},at:{value:at,type:"TIMESTAMP"}};
+ try{await saveOwn({recordType:"Wijken",recordName:"wijken~"+me(),fields:f});msg("")}
  catch(e){msg("Wijken konden niet worden gedeeld: "+ckErr(e),true)}
 }
-async function queryAll(recordType,desiredKeys){
- let out=[],r=await pdb.performQuery({recordType},{resultsLimit:200,desiredKeys});
- for(;;){
-  if(r.hasErrors)throw r.errors[0];
-  out=out.concat(r.records||[]);
-  if(!r.moreComing)return out;
-  r=await pdb.performQuery(r);
- }
-}
 const val=(r,k)=>r.fields&&r.fields[k]?r.fields[k].value:undefined;
+const atOf=r=>val(r,"at")||(r.modified&&r.modified.timestamp)||0;
+function refreshMine(){const k=keyOf(naam);for(const w in notes)for(const n of notes[w])n.mine=!!naam&&n.k===k}
 let loaded=false;
 async function refresh(){
- const [wo,oo,wk,meta,no]=await Promise.all([queryAll("Woning",["json"]),queryAll("Oordeel"),queryAll("Wijken"),pdb.fetchRecords(["run"]).catch(()=>null),queryAll("Notitie").catch(()=>null)]);
- // woningen
+ const [wo,oo,wk,meta,no]=await Promise.all([queryAll("Woning",["json"]),queryAll("Oordeel"),queryAll("Wijken"),
+  ck("records/lookup",{records:[{recordName:"run"}]}).catch(()=>null),queryAll("Notitie").catch(()=>null)]);
  const all=[];for(const r of wo){try{all.push(JSON.parse(val(r,"json")))}catch(e){}}
- const lr=meta&&!meta.hasErrors&&meta.records[0]?val(meta.records[0],"last_run"):null;
- let rep={};try{rep=JSON.parse(meta&&!meta.hasErrors&&meta.records[0]&&val(meta.records[0],"report")||"{}")}catch(e){}
+ const mr=meta&&meta.records&&meta.records[0]&&!meta.records[0].serverErrorCode?meta.records[0]:null;
+ let rep={};try{rep=JSON.parse(mr&&val(mr,"report")||"{}")}catch(e){}
  const isGone=l=>l.status==="verhuurd"||l.soort==="koop";
- D={last_run:lr||all.map(l=>l.last_seen||"").sort().pop(),report:rep,listings:all.filter(l=>!isGone(l)),niet_beschikbaar:all.filter(isGone)};
- // oordelen: jongste per woning
+ D={last_run:(mr&&val(mr,"last_run"))||all.map(l=>l.last_seen||"").sort().pop(),report:rep,listings:all.filter(l=>!isGone(l)),niet_beschikbaar:all.filter(isGone)};
  const best={};
- for(const r of oo){const w=val(r,"woning"),s=val(r,"s");if(!w||!s)continue;
-  const at=val(r,"at")||(r.modified&&r.modified.timestamp)||0;
+ for(const r of oo){const w=val(r,"woning"),s=val(r,"s");if(!w||!s)continue;const at=atOf(r);
   if(!best[w]||best[w].at<at)best[w]={s,at,reden:val(r,"reden")||null,naam:val(r,"naam")||null}}
- // eigen, nog niet bevestigde wijziging niet terugdraaien
  for(const id in status){if(!best[id]||best[id].at<status[id].at)best[id]=status[id]}
  status=best;
- // notities: per woning die van iedereen; eigen, nog niet bevestigde wijziging niet terugdraaien
  if(no){const nn={};
   for(const r of no){const w=val(r,"woning");if(!w)continue;
-   const n={tekst:val(r,"tekst")||"",naam:val(r,"naam")||null,at:val(r,"at")||(r.modified&&r.modified.timestamp)||0,mine:!!me&&r.recordName===w+"~"+me};
-   (nn[w]=nn[w]||[]).push(n)}
-  for(const w in notes){const m=notes[w].find(n=>n.mine),srv=(nn[w]||[]).find(n=>n.mine);if(m&&(!srv||srv.at<m.at)){nn[w]=(nn[w]||[]).filter(n=>!n.mine).concat(m)}}
-  notes=nn}
- // wijken: de jongste keuze van iedereen
- let w=null;for(const r of wk){const at=val(r,"at")||(r.modified&&r.modified.timestamp)||0;if(!w||w.at<at)w={at,p1:val(r,"p1")||[],p2:val(r,"p2")||[],naam:val(r,"naam")}}
+   const n={k:keyOf(val(r,"naam"),r.recordName),tekst:val(r,"tekst")||"",naam:val(r,"naam")||null,at:atOf(r)};
+   const L=nn[w]=nn[w]||[],o=L.find(x=>x.k===n.k);if(!o)L.push(n);else if(o.at<n.at)Object.assign(o,n)}
+  for(const w in notes)for(const m of notes[w]){const L=nn[w]=nn[w]||[],o=L.find(x=>x.k===m.k);if(!o)L.push(m);else if(o.at<m.at)Object.assign(o,m)}
+  notes=nn;refreshMine()}
+ let w=null;for(const r of wk){const at=atOf(r);if(!w||w.at<at)w={at,p1:val(r,"p1")||[],p2:val(r,"p2")||[]}}
  if(w&&w.at>=lastWijkenAt){lastWijkenAt=w.at;prio={};w.p1.forEach(n=>prio[n]=1);w.p2.forEach(n=>prio[n]=2)}
  if(!loaded){loaded=true;computeBase()}
- header();if(editing&&document.activeElement&&document.activeElement.matches("textarea.note-in"))return;render();
+ header();if(document.activeElement&&document.activeElement.id!=="naamSel")showWho();
+ if(editing&&document.activeElement&&document.activeElement.matches("textarea.note-in"))return;render();
 }
 function header(){
  const run=new Date(D.last_run);
@@ -523,21 +545,9 @@ function header(){
  const rep=D.report||{},n=v=>v==null?"":esc(v);
  $("foot").innerHTML=`Bronnen bij de laatste check. Verhuurde woningen en koopwoningen staan niet in de lijst; onder optie is gemarkeerd. Gegevens komen uit dezelfde iCloud-database als de iPhone-app.<table><tr><th>Makelaar</th><th>Amsterdam</th><th>passend</th><th>onder optie</th><th>verhuurd</th><th>nieuw</th></tr>${Object.entries(rep).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${n(v.op_site)}</td><td>${n(v.kandidaten)}</td><td>${n(v.onder_optie)}</td><td>${n(v.verhuurd)}</td><td>${n(v.nieuw)}</td></tr>${v.waarschuwing?`<tr><td colspan="6" class="warn">Let op: ${esc(v.waarschuwing)}</td></tr>`:""}`).join("")}</table>`;
 }
-function watchAuth(){
- ckc.whenUserSignsIn().then(u=>{me=u.userRecordName;showWho();msg("");refresh().catch(()=>{});
-  ckc.whenUserSignsOut().then(()=>{me="";showWho();refresh().catch(()=>{});watchAuth()})}).catch(()=>{});
-}
 async function start(){
- const tok=(window.HJ_CONFIG||{}).apiToken;
- if(!tok){$("whoTxt").textContent="";$("cards").innerHTML=`<div class="empty">De koppeling met iCloud is nog niet ingesteld (API-token ontbreekt in config.js).</div>`;return}
- for(let i=0;!window.CloudKit&&i<100;i++)await new Promise(r=>setTimeout(r,100));
- if(!window.CloudKit){$("cards").innerHTML=`<div class="empty">Kon iCloud niet laden. Staat er een adblocker aan voor cdn.apple-cloudkit.com?</div>`;return}
- CloudKit.configure({locale:"nl-nl",containers:[{containerIdentifier:"iCloud.com.maxba.huizenjacht",environment:(window.HJ_CONFIG||{}).environment||"production",
-  apiTokenAuth:{apiToken:tok,persist:true,signInButton:{id:"apple-sign-in-button",theme:"white-with-outline"},signOutButton:{id:"apple-sign-out-button",theme:"white-with-outline"}}}]});
- ckc=CloudKit.getDefaultContainer();pdb=ckc.publicCloudDatabase;
- try{const u=await ckc.setUpAuth();if(u){me=u.userRecordName;ckc.whenUserSignsOut().then(()=>{me="";showWho();watchAuth()})}else watchAuth()}
- catch(e){msg("Inloggen is nu niet beschikbaar: "+ckErr(e),true)}
  showWho();
+ if(!CFG.keyId||!CFG.keyPkcs8){$("cards").innerHTML=`<div class="empty">De koppeling met iCloud is nog niet ingesteld (sleutel ontbreekt in config.js).</div>`;return}
  try{await refresh()}catch(e){$("cards").innerHTML=`<div class="empty">Kon de woningen niet laden uit iCloud (${ckErr(e)}).</div>`;return}
  setInterval(()=>{if(!document.hidden)refresh().catch(()=>{})},120000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh().catch(()=>{})});
