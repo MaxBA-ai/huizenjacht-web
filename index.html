@@ -430,19 +430,14 @@ let lastWijkenAt=0,ckKey=null;
 const msgBox=(()=>{const d=document.createElement("div");$("list").insertBefore(d,$("notice"));return d})();
 function msg(t,err){msgBox.innerHTML=t?`<div class="notice${err?" err":""}"><span>${t}</span></div>`:""}
 const ckErr=e=>esc((e&&(e.reason||e.serverErrorCode||e.message))||String(e));
-let naam=store.get("hj-naam")||"";
+let naam=store.get("hj-naam")||"";if(naam&&!(CFG.namen||[]).includes(naam))naam="";
 const me=()=>naam?"web-"+naam.toLowerCase().replace(/[^a-z0-9]+/g,"-"):"";
 const keyOf=(n,rn)=>n?n.trim().toLowerCase():rn;
-function knownNames(){
- const s=new Set((CFG.namen||[]).filter(Boolean));
- for(const id in status)if(status[id].naam)s.add(status[id].naam);
- for(const w in notes)for(const n of notes[w])if(n.naam)s.add(n.naam);
- if(naam)s.add(naam);return[...s].sort((a,b)=>a.localeCompare(b,"nl"));
-}
+function knownNames(){return (CFG.namen||[]).filter(Boolean)}
 function showWho(){
  const ns=knownNames();
- $("who").innerHTML=`<label>Wie ben jij? <select id="naamSel"><option value="">Kies…</option>${ns.map(n=>`<option${n===naam?" selected":""}>${esc(n)}</option>`).join("")}<option value="+">Andere naam…</option></select></label>`;
- $("naamSel").onchange=e=>{let v=e.target.value;if(v==="+"){v=(prompt("Je naam")||"").trim();if(!v){showWho();return}}
+ $("who").innerHTML=`<label>Wie ben jij? <select id="naamSel"><option value="">Kies…</option>${ns.map(n=>`<option${n===naam?" selected":""}>${esc(n)}</option>`).join("")}</select></label>`;
+ $("naamSel").onchange=e=>{const v=e.target.value;
   naam=v;store.set("hj-naam",naam);msg("");refreshMine();showWho();render()};
 }
 function needName(){
