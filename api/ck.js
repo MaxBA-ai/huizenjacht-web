@@ -23,10 +23,11 @@ function check(body) {
   if (!allowed) return "recordtype niet toegestaan";
   const m = /^(.+)~web-([a-z]+)$/.exec(r.recordName || "");
   if (!m || !NAMEN.includes(m[2])) return "recordnaam niet toegestaan";
-  if (r.recordType === "Wijken" ? m[1] !== "wijken" : m[1].length > 64) return "recordnaam niet toegestaan";
+  const woning = r.recordType === "Notitie" ? (m[1].startsWith("notitie~") ? m[1].slice(8) : null) : m[1];
+  if (r.recordType === "Wijken" ? m[1] !== "wijken" : !woning || woning.length > 64 || woning.includes("~")) return "recordnaam niet toegestaan";
   const f = r.fields || {};
   for (const k of Object.keys(f)) if (!allowed.includes(k)) return "veld niet toegestaan: " + k;
-  if (r.recordType !== "Wijken" && (f.woning || {}).value !== m[1]) return "woning klopt niet met recordnaam";
+  if (r.recordType !== "Wijken" && (f.woning || {}).value !== woning) return "woning klopt niet met recordnaam";
   if ((f.naam || {}).value && (f.naam.value || "").toLowerCase() !== m[2]) return "naam klopt niet met recordnaam";
   if (JSON.stringify(body).length > 20000) return "te groot";
   return null;

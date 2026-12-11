@@ -487,6 +487,8 @@ async function queryAll(recordType,desiredKeys){
 async function saveOwn(rec){
  const r=await ck("records/modify",{operations:[{operationType:"forceReplace",record:rec}],atomic:false});
  const e=(r.records||[]).find(x=>x.serverErrorCode);if(e)throw e;
+ const ok=(r.records||[]).find(x=>x.recordName===rec.recordName&&(!x.recordType||x.recordType===rec.recordType));
+ if(!ok)throw{reason:"iCloud bevestigde het opslaan niet"};
 }
 async function setStatus(id,s,reden){
  if(needName())return;
@@ -506,7 +508,7 @@ async function saveNote(id,tekst){
  list.push({k,tekst,naam,at,mine:true});
  notes[id]=list;editing=null;draft="";render();
  const f={woning:{value:id},tekst:{value:tekst},naam:{value:naam},at:{value:at,type:"TIMESTAMP"}};
- try{await saveOwn({recordType:"Notitie",recordName:id+"~"+me(),fields:f});msg("")}
+ try{await saveOwn({recordType:"Notitie",recordName:"notitie~"+id+"~"+me(),fields:f});msg("")}
  catch(e){msg("Notitie kon niet worden gedeeld: "+ckErr(e),true)}
 }
 async function savePrio(){
