@@ -462,6 +462,13 @@ function rawToDer(raw){
  const r=enc(raw.slice(0,32)),s=enc(raw.slice(32));return Uint8Array.of(0x30,r.length+s.length,...r,...s);
 }
 async function ck(op,body){
+ if(op!=="records/modify"||!CFG.writeUrl&&!CFG.signedWrites){
+  if(op==="records/modify"){if(!CFG.writeUrl)throw{reason:"opslaan via de website staat nog niet aan"}}
+  else{const r=await fetch("https://api.apple-cloudkit.com"+CK_BASE+op+"?ckAPIToken="+encodeURIComponent(CFG.apiToken),{method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json"}});
+   const j=await r.json().catch(()=>({}));if(!r.ok)throw{reason:j.reason||("HTTP "+r.status),serverErrorCode:j.serverErrorCode};return j}
+ }
+ if(CFG.writeUrl){const r=await fetch(CFG.writeUrl,{method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"text/plain"}});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw{reason:j.reason||("HTTP "+r.status),serverErrorCode:j.serverErrorCode};return j}
  const sub=CK_BASE+op,data=JSON.stringify(body),date=new Date().toISOString().replace(/\.\d+Z$/,"Z");
  const h=b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(data)));
  const sig=new Uint8Array(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},await importKey(),new TextEncoder().encode(`${date}:${h}:${sub}`)));
@@ -547,7 +554,8 @@ function header(){
 }
 async function start(){
  showWho();
- if(!CFG.keyId||!CFG.keyPkcs8){$("cards").innerHTML=`<div class="empty">De koppeling met iCloud is nog niet ingesteld (sleutel ontbreekt in config.js).</div>`;return}
+ if(!CFG.apiToken){$("cards").innerHTML=`<div class="empty">De koppeling met iCloud is nog niet ingesteld (sleutel ontbreekt in config.js).</div>`;return}
+ if(!CFG.writeUrl)msg("Bekijken werkt. Statussen, notities en wijken opslaan staat hier even uit; dat komt terug zonder Apple ID.");
  try{await refresh()}catch(e){$("cards").innerHTML=`<div class="empty">Kon de woningen niet laden uit iCloud (${ckErr(e)}).</div>`;return}
  setInterval(()=>{if(!document.hidden)refresh().catch(()=>{})},120000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh().catch(()=>{})});
