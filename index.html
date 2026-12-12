@@ -26,14 +26,23 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
 h1{font-size:clamp(24px,2.6vw,32px)}
-header{background:var(--red);color:#fff;padding:14px max(2vw,16px) 12px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+header{background:var(--red);color:#fff;padding:12px max(2vw,16px) 10px;display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center}
 header p{margin:4px 0 0;opacity:.92;font-size:14px}
+header>div:first-child{margin-right:auto}
 .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
 .who select{color:#16181b;background:#fff;border:0}
 .who input{font:inherit;font-size:14px;border:0;border-radius:999px;padding:7px 13px;min-height:36px;width:150px;color:#16181b}
 .notice.err{border-color:var(--orange)}
-.stats{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
-.stats b{display:block;font:700 26px/1 "Inter Tight",sans-serif}
+.stats{display:flex;gap:20px;font-size:13px;line-height:1.25;font-variant-numeric:tabular-nums}
+.stats b{display:block;font:700 24px/1 "Inter Tight",sans-serif}
+@media(max-width:699px){
+ header{padding:10px 14px 9px;gap:6px 14px}
+ h1{font-size:21px}header p{font-size:12.5px;margin-top:2px}
+ .stats{order:3;flex:1 1 100%;gap:0;justify-content:space-between;font-size:12px}
+ .stats b{font-size:20px}
+ .who{order:2}.who label span{display:none}
+ .who select{min-height:34px;padding:4px 10px}
+}
 button,select{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;min-height:38px;cursor:pointer}
 button:hover,select:hover{border-color:var(--mute)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -56,9 +65,16 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 .mapwrap.open .legend{display:flex}.mapwrap.open .wlist,.mapwrap.open .hint{display:block}
 .mapwrap.open{position:relative}
 .keys{display:none}
+.search{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;min-height:38px;width:190px}
+.search:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media(max-width:999px){
- .bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
- .bar>*{flex:none}.ctl{flex-wrap:nowrap}
+ .bar{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:8px;padding:8px 0}
+ .bar>*{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:0 12px;scroll-padding:12px}
+ .bar>*::-webkit-scrollbar{display:none}
+ .tabs{border:0;background:transparent;border-radius:0;gap:6px}
+ .tabs button{border:1px solid var(--line);background:var(--card);flex:none}
+ .ctl>*{flex:none}
+ .search{width:186px;font-size:16px}
 }
 @media(min-width:1000px){
  body{display:grid;grid-template-rows:auto auto minmax(0,1fr);overflow:hidden}
@@ -92,6 +108,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 .maprow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
 @media(min-width:1000px){.maprow{margin-top:0}}
 .wtoggle.on{background:var(--red);color:#fff;border-color:var(--red)}
+@media(max-width:999px){
+ .fig{height:32vh;min-height:200px}
+ .mapwrap:not(.open) .maprow{position:absolute;left:18px;bottom:16px;margin:0}
+ .mapwrap:not(.open) .wtoggle{min-height:34px;padding:4px 11px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+}
 .wlist h2{font-size:15px;margin:12px 0 8px}
 .wchips{display:flex;flex-wrap:wrap;gap:6px}
 .wchips button{font-size:13px;padding:5px 11px;min-height:34px}
@@ -145,12 +166,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 .why{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
 .why button{font-size:13px;padding:5px 11px;min-height:34px}
 .why button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.acts a{margin-left:auto;font-weight:600;color:var(--red);white-space:nowrap;font-size:14px}
-:root[data-theme=dark] .acts a{color:#ff8fa0}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .acts a{color:#ff8fa0}}
+a.go{margin-left:auto;font-weight:600;color:var(--red);white-space:nowrap;font-size:14px;padding:6px 0}
+:root[data-theme=dark] a.go{color:#ff8fa0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) a.go{color:#ff8fa0}}
+.addr a{color:inherit;text-decoration:none}.addr a:hover{text-decoration:underline}
+@media(min-width:561px){.ph{min-height:150px}}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;max-width:min(92vw,520px);background:#16181b;color:#fff;border-radius:12px;padding:11px 16px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:none}
+.toast.on{display:block}
 .empty{padding:28px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);text-align:center}
 .foot{font-size:13px;color:var(--mute);margin-top:22px}
-.foot table{border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}.foot td,.foot th{padding:2px 14px 2px 0;text-align:right;font-weight:500}
+.foot .tw{overflow-x:auto;max-width:100%}
+.foot table{border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}.foot td,.foot th{padding:2px 12px 2px 0;text-align:right;font-weight:500;white-space:nowrap}
 .foot td:first-child,.foot th:first-child{text-align:left}
 .foot .warn{color:var(--orange)}
 .keys{font-size:12.5px;color:var(--mute);margin:14px 0 0}
@@ -162,7 +188,7 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-wi
 <header>
  <div>
   <h1>Huizenjacht Amsterdam</h1>
-  <p id="sub">Huurhuizen met 3+ slaapkamers, max € 5.000, vanaf 100 m². Laden…</p>
+  <p id="sub">3+ slaapkamers · max € 5.000 · vanaf 100 m² · laden…</p>
  </div>
  <div class="stats" id="stats"></div>
  <div class="who" id="who"></div>
@@ -170,6 +196,7 @@ kbd{font:600 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-wi
 <div class="bar" id="filters">
  <div class="tabs" id="tabs" role="group" aria-label="Status"></div>
  <div class="ctl">
+  <input class="search" id="fZoek" type="search" placeholder="Zoek straat of wijk" aria-label="Zoek op straat, wijk of makelaar" autocomplete="off">
   <select id="fPrio" aria-label="Wijken"><option value="1">Alleen prioriteit 1</option><option value="2" selected>Prioriteit 1 en 2</option><option value="all">Heel Amsterdam</option></select>
   <select id="fSort" aria-label="Sorteren"><option value="new">Nieuwste eerst</option><option value="price">Goedkoopste eerst</option><option value="m2">Grootste eerst</option></select>
   <button data-t="max2" id="fMax2" aria-pressed="true">Ook "max 2 personen"</button>
@@ -311,7 +338,10 @@ function passBase(l,withGone){
  if(t.includes("max2")&&!pressed("fMax2"))return false;
  return true}
 const inTab=(st,t)=>t==="open"?(st==="nieuw"||st==="interessant"):t==="all"?true:st===t;
-function pool(){return everything().filter(l=>passBase(l,pressed("fWeg")))}
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function matchZoek(l){const q=norm($("fZoek").value).trim();if(!q)return true;
+ const h=norm([l.adres,wijkOf(l),l.geo&&l.geo.buurt,l.bron].join(" "));return q.split(/\s+/).every(w=>h.includes(w))}
+function pool(){return everything().filter(l=>passBase(l,pressed("fWeg"))&&matchZoek(l))}
 const hold=new Set();
 function visible(){
  const L=pool().filter(l=>hold.has(l.id)||inTab(stOf(l),tab));
@@ -323,6 +353,7 @@ function visible(){
 const fotoOf=l=>[l.foto_bron,l.foto].find(u=>/^https:\/\//.test(u||""))||"";
 function fmtDate(s){const d=new Date(s);return isNaN(d)?"":d.toLocaleDateString("nl-NL",{day:"numeric",month:"short"})}
 const eur=n=>"€ "+Number(n).toLocaleString("nl-NL");
+const adresKort=l=>String(l.adres||"Adres onbekend").replace(/,\s*\d{4}\s?[A-Z]{2}\s+Amsterdam$/,"").replace(/,\s*Amsterdam$/,"");
 const TAGTXT={"max2":"Max 2 personen","klein":"Onder 100 m²"};
 function cardHtml(l){
  const t=l.tags||[],st=stOf(l),p=prio[wijkOf(l)],av=avail(l);
@@ -331,28 +362,28 @@ function cardHtml(l){
  const extra=[l.buitenruimte_m2?`Buiten ${esc(l.buitenruimte_m2)} m²`:null,l.energielabel?`Label ${esc(l.energielabel)}`:null].filter(Boolean);
  const drop=l.prijs_oud&&l.prijs&&l.prijs_oud>l.prijs;
  const rn=st==="afgevallen"&&REDENEN.find(r=>r[0]===status[l.id]?.reden);
- const who=status[l.id]&&status[l.id].naam?" · "+esc(STATUSES.find(s=>s[0]===st)?.[1]||st)+(rn?" ("+esc(rn[1])+")":"")+" door "+esc(status[l.id].naam):"";
+ const who=status[l.id]&&status[l.id].naam&&st!=="nieuw"?" · "+esc(STATUSES.find(s=>s[0]===st)?.[1]||st)+(rn?" ("+esc(rn[1])+")":"")+" door "+esc(status[l.id].naam):"";
  const also=(l.ook_bij||[]).filter(o=>/^https:\/\//.test(o.url)).map(o=>` · <a href="${esc(o.url)}" target="_blank" rel="noopener">ook bij ${esc(o.bron)}</a>`).join("");
  return `<article class="card s-${esc(st)}${sel===l.id?" sel":""}${gone(l)?" gone":""}" id="c-${esc(l.id)}" data-id="${esc(l.id)}">
  <div class="ph">${fotoOf(l)?`<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${esc(fotoOf(l))}">`:`<div class="nofoto">Geen foto</div>`}${fresh(l)?`<span class="badge new">${isToday(l)?"Nieuw vandaag":"Nieuw sinds vorig bezoek"}</span>`:""}${av?`<span class="badge${isOptie(l)&&!gone(l)?" optie":""}">${esc(av)}</span>`:""}</div>
  <div class="body">
-  <div class="top"><div class="addr">${esc(l.adres||"Adres onbekend")}</div><div class="price">${drop?`<s>${eur(l.prijs_oud)}</s>`:""}${l.prijs?eur(l.prijs):"Prijs ?"}</div></div>
+  <div class="top"><div class="addr">${esc(adresKort(l))}</div><div class="price">${drop?`<s>${eur(l.prijs_oud)}</s>`:""}${l.prijs?eur(l.prijs):"Prijs ?"}</div></div>
   <div class="meta">${esc(wijkOf(l)||"Wijk onbekend")} · ${feats}</div>
   <div class="tags">${p?`<span class="tag tprio">Prioriteit ${p}</span>`:""}${t.filter(x=>TAGTXT[x]).map(x=>`<span class="tag t${esc(x)}">${esc(TAGTXT[x])}</span>`).join("")}${drop?'<span class="tag t4p">Prijs verlaagd</span>':""}${isOptie(l)&&!gone(l)?`<span class="tag toptie">${esc(av)}</span>`:""}${extra.map(x=>`<span class="tag tgrey">${x}</span>`).join("")}</div>
   ${l.max2_tekst?`<div class="meta">“${esc(l.max2_tekst)}”</div>`:""}
   <div class="meta">${esc(l.bron)} · gevonden ${esc(fmtDate(l.first_seen))}${l.beschikbaar_vanaf?" · beschikbaar: "+esc(l.beschikbaar_vanaf):""}${who}${opened[l.id]?" · link geopend "+esc(fmtDate(opened[l.id])):""}${also}</div>
-  <div class="acts">${STATUSES.map(([k,n])=>`<button data-st="${k}" aria-pressed="${st===k}">${n}</button>`).join("")}<a class="go" href="${esc(url)}" target="_blank" rel="noopener">Bekijk bij makelaar →</a></div>
-  ${notesHtml(l)}
+  <div class="acts">${STATUSES.map(([k,n])=>`<button data-st="${k}" aria-pressed="${st===k}">${n}</button>`).join("")}</div>
   ${st==="afgevallen"?`<div class="why">Waarom? ${REDENEN.map(([k,n])=>`<button data-reden="${k}" aria-pressed="${status[l.id]?.reden===k}">${esc(n)}</button>`).join("")}</div>`:""}
+  ${notesHtml(l,`<a class="go" href="${esc(url)}" target="_blank" rel="noopener">Bekijk bij makelaar →</a>`)}
  </div></article>`;
 }
 let notes={},editing=null,draft="";
 function fmtWhen(ms){const d=new Date(ms);return isNaN(d)?"":d.toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
-function notesHtml(l){
+function notesHtml(l,link){
  const ns=(notes[l.id]||[]).filter(n=>n.tekst&&n.tekst.trim()).sort((a,b)=>b.at-a.at),mine=ns.find(n=>n.mine);
  const list=ns.map(n=>`<div class="note"><span class="by"><b>${esc(n.naam||"Iemand")}</b> · ${esc(fmtWhen(n.at))}</span>${esc(n.tekst)}</div>`).join("");
- const ed=editing===l.id?`<textarea class="note-in" data-id="${esc(l.id)}" maxlength="2000" placeholder="Bijv. bezichtiging vrijdag 17:00, makelaar reageert snel">${esc(draft)}</textarea><div class="nrow"><button data-note="save">Opslaan</button>${mine?'<button data-note="del">Verwijderen</button>':""}<button data-note="cancel">Annuleren</button></div>`
-  :`<div class="nrow"><button data-note="edit">${mine?"Mijn notitie bewerken":"+ Notitie"}</button></div>`;
+ const ed=editing===l.id?`<textarea class="note-in" data-id="${esc(l.id)}" maxlength="2000" placeholder="Bijv. bezichtiging vrijdag 17:00, makelaar reageert snel">${esc(draft)}</textarea><div class="nrow"><button data-note="save">Opslaan</button>${mine?'<button data-note="del">Verwijderen</button>':""}<button data-note="cancel">Annuleren</button>${link||""}</div>`
+  :`<div class="nrow"><button data-note="edit">${mine?"Mijn notitie bewerken":"+ Notitie"}</button>${link||""}</div>`;
  return `<div class="notes">${list}${ed}</div>`;
 }
 function listHtml(L){
@@ -364,13 +395,13 @@ function listHtml(L){
 function render(){
  const P=pool(),L=visible();
  $("tabs").innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${n}<span class="n">${P.filter(l=>inTab(stOf(l),k)).length}</span></button>`).join("");
- $("cards").innerHTML=L.length?listHtml(L):`<div class="empty">Geen woningen met deze filters. Probeer "Heel Amsterdam" of "Alles".</div>`;
+ $("cards").innerHTML=L.length?listHtml(L):`<div class="empty">${$("fZoek").value.trim()?"Niets gevonden voor deze zoekterm binnen de gekozen filters.":'Geen woningen met deze filters. Probeer "Heel Amsterdam" of "Alles".'}</div>`;
  const late=everything().filter(l=>gone(l)&&["interessant","gereageerd"].includes(stOf(l)));
  $("notice").innerHTML=late.length&&!pressed("fWeg")?`<div class="notice"><span>${late.length===1?"1 woning die jullie interessant vonden is":late.length+" woningen die jullie interessant vonden zijn"} inmiddels verhuurd of niet meer online: ${late.slice(0,4).map(l=>esc(l.adres||"")).join("; ")}.</span><button id="showLate">Laat zien</button></div>`:"";
  drawMap();drawWlist();
  const live=D.listings.filter(l=>!gone(l)&&(l.tags||[]).includes("4p")),inP=live.filter(l=>prio[wijkOf(l)]);
  const todo=inP.filter(l=>stOf(l)==="nieuw"&&!(l.tags||[]).includes("klein")).length;
- $("stats").innerHTML=`<div><b>${live.filter(fresh).length}</b>nieuw${prevVisit?" sinds "+esc(fmtDate(prevVisit)):" vandaag"}</div><div><b>${todo}</b>nog te bekijken in jullie wijken</div><div><b>${inP.length}</b>in jullie wijken</div><div><b>${live.length}</b>in heel Amsterdam</div>`;
+ $("stats").innerHTML=`<div><b>${live.filter(fresh).length}</b>nieuw${prevVisit?" sinds "+esc(fmtDate(prevVisit)):" vandaag"}</div><div><b>${todo}</b>nog te bekijken</div><div><b>${inP.length}</b>in jullie wijken</div><div><b>${live.length}</b>heel Amsterdam</div>`;
 }
 function reveal(id){
  const c=$("c-"+id);if(!c)return;
@@ -408,6 +439,7 @@ $("cards").addEventListener("mouseover",e=>{const c=e.target.closest(".card");do
 $("cards").addEventListener("mouseleave",()=>document.querySelectorAll(".pin.hl").forEach(p=>p.classList.remove("hl")));
 ["fMax2","fKlein","fOptie","fWeg"].forEach(i=>$(i).onclick=()=>{$(i).setAttribute("aria-pressed",!pressed(i));render()});
 ["fPrio","fSort"].forEach(i=>$(i).onchange=render);
+$("fZoek").oninput=render;
 document.addEventListener("keydown",e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName))return;
  const k=e.key.toLowerCase(),L=visible();if(!L.length)return;
@@ -428,7 +460,10 @@ const CFG=window.HJ_CONFIG||{},CK_ENV=CFG.environment||"production";
 const CK_BASE=`/database/1/iCloud.com.maxba.huizenjacht/${CK_ENV}/public/`;
 let lastWijkenAt=0,ckKey=null;
 const msgBox=(()=>{const d=document.createElement("div");$("list").insertBefore(d,$("notice"));return d})();
-function msg(t,err){msgBox.innerHTML=t?`<div class="notice${err?" err":""}"><span>${t}</span></div>`:""}
+const toast=(()=>{const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");document.body.appendChild(d);return d})();
+let toastT=0;
+function msg(t,err){msgBox.innerHTML=t?`<div class="notice${err?" err":""}"><span>${t}</span></div>`:"";
+ clearTimeout(toastT);toast.textContent=err?t:"";toast.classList.toggle("on",!!(t&&err));if(t&&err)toastT=setTimeout(()=>toast.classList.remove("on"),6000)}
 const ckErr=e=>esc((e&&(e.reason||e.serverErrorCode||e.message))||String(e));
 let naam=store.get("hj-naam")||"";if(naam&&!(CFG.namen||[]).includes(naam))naam="";
 const me=()=>naam?"web-"+naam.toLowerCase().replace(/[^a-z0-9]+/g,"-"):"";
@@ -436,13 +471,13 @@ const keyOf=(n,rn)=>n?n.trim().toLowerCase():rn;
 function knownNames(){return (CFG.namen||[]).filter(Boolean)}
 function showWho(){
  const ns=knownNames();
- $("who").innerHTML=`<label>Wie ben jij? <select id="naamSel"><option value="">Kies…</option>${ns.map(n=>`<option${n===naam?" selected":""}>${esc(n)}</option>`).join("")}</select></label>`;
+ $("who").innerHTML=`<label><span>Wie ben jij? </span><select id="naamSel" aria-label="Wie ben jij?"><option value="">Kies…</option>${ns.map(n=>`<option${n===naam?" selected":""}>${esc(n)}</option>`).join("")}</select></label>`;
  $("naamSel").onchange=e=>{const v=e.target.value;
   naam=v;store.set("hj-naam",naam);msg("");refreshMine();showWho();render()};
 }
 function needName(){
  if(naam)return false;
- msg("Kies eerst rechtsboven wie je bent. Dan zien de anderen wie wat deed.",true);$("naamSel")&&$("naamSel").focus();
+ msg("Kies eerst bovenaan wie je bent. Dan zien de anderen wie wat deed.",true);$("naamSel")&&$("naamSel").focus();
  return true;
 }
 /* --- server-to-server: ondertekenen met de sleutel uit config.js (ECDSA P-256) --- */
@@ -545,9 +580,9 @@ async function refresh(){
 }
 function header(){
  const run=new Date(D.last_run);
- $("sub").textContent=`Huurhuizen met 3+ slaapkamers, max € 5.000, vanaf 100 m². Laatste check: ${isNaN(run)?"?":run.toLocaleString("nl-NL",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}.`;
+ $("sub").textContent=`3+ slaapkamers · max € 5.000 · vanaf 100 m² · laatste check ${isNaN(run)?"?":run.toLocaleString("nl-NL",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`;
  const rep=D.report||{},n=v=>v==null?"":esc(v);
- $("foot").innerHTML=`Bronnen bij de laatste check. Verhuurde woningen en koopwoningen staan niet in de lijst; onder optie is gemarkeerd. Gegevens komen uit dezelfde iCloud-database als de iPhone-app.<table><tr><th>Makelaar</th><th>Amsterdam</th><th>passend</th><th>onder optie</th><th>verhuurd</th><th>nieuw</th></tr>${Object.entries(rep).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${n(v.op_site)}</td><td>${n(v.kandidaten)}</td><td>${n(v.onder_optie)}</td><td>${n(v.verhuurd)}</td><td>${n(v.nieuw)}</td></tr>${v.waarschuwing?`<tr><td colspan="6" class="warn">Let op: ${esc(v.waarschuwing)}</td></tr>`:""}`).join("")}</table>`;
+ $("foot").innerHTML=`Bronnen bij de laatste check. Verhuurde woningen en koopwoningen staan niet in de lijst; onder optie is gemarkeerd. Gegevens komen uit dezelfde iCloud-database als de iPhone-app.<div class="tw"><table><tr><th>Makelaar</th><th>Amsterdam</th><th>passend</th><th>onder optie</th><th>verhuurd</th><th>nieuw</th></tr>${Object.entries(rep).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${n(v.op_site)}</td><td>${n(v.kandidaten)}</td><td>${n(v.onder_optie)}</td><td>${n(v.verhuurd)}</td><td>${n(v.nieuw)}</td></tr>${v.waarschuwing?`<tr><td colspan="6" class="warn">Let op: ${esc(v.waarschuwing)}</td></tr>`:""}`).join("")}</table></div>`;
 }
 async function start(){
  showWho();
