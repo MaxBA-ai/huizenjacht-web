@@ -8,7 +8,7 @@ const CONTAINER = "iCloud.com.maxba.huizenjacht";
 const ENV = process.env.CK_ENV || "production";
 const NAMEN = ["max", "tessel", "guus", "matthijs"];
 const TYPES = {
-  Oordeel: ["woning", "s", "reden", "naam", "at"],
+  Oordeel: ["woning", "s", "reden", "naam", "at", "melden", "melding"],
   Notitie: ["woning", "tekst", "naam", "at"],
   Wijken: ["p1", "p2", "naam", "at"],
 };
@@ -29,6 +29,9 @@ function check(body) {
   for (const k of Object.keys(f)) if (!allowed.includes(k)) return "veld niet toegestaan: " + k;
   if (r.recordType !== "Wijken" && (f.woning || {}).value !== woning) return "woning klopt niet met recordnaam";
   if ((f.naam || {}).value && (f.naam.value || "").toLowerCase() !== m[2]) return "naam klopt niet met recordnaam";
+  if (f.melden && ![0, 1].includes(f.melden.value)) return "melden moet 0 of 1 zijn";
+  if (f.melding && (typeof f.melding.value !== "string" || f.melding.value.length > 200)) return "melding te lang";
+  if (f.melding && (f.melden || {}).value !== 1) return "melding alleen samen met melden 1";
   if (JSON.stringify(body).length > 20000) return "te groot";
   return null;
 }

@@ -529,7 +529,12 @@ async function setStatus(id,s,reden){
  if(s==="afgevallen"&&!reden)hold.add(id);else hold.delete(id);render();
  const f={woning:{value:id},s:{value:s},naam:{value:naam},at:{value:at,type:"TIMESTAMP"}};
  if(status[id].reden)f.reden={value:status[id].reden};
- try{await saveOwn({recordType:"Oordeel",recordName:id+"~"+me(),fields:f});msg("")}
+ // melding voor de iPhones van de anderen: alleen als iemand een woning nieuw op "interessant" zet
+ const l=everything().find(x=>x.id===id),ping=s==="interessant"&&!(prev&&prev.s==="interessant"&&prev.naam===naam);
+ const fm={...f,melden:{value:ping?1:0,type:"INT64"}};
+ if(ping)fm.melding={value:`${naam} vindt ${l?adresKort(l):"een woning"} interessant`.slice(0,200)};
+ const rec=fields=>({recordType:"Oordeel",recordName:id+"~"+me(),fields});
+ try{try{await saveOwn(rec(fm))}catch(e){await saveOwn(rec(f))}msg("")}
  catch(e){msg("Status kon niet worden gedeeld: "+ckErr(e),true)}
 }
 async function saveNote(id,tekst){
